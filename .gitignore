@@ -11,6 +11,7 @@ __pycache__/
 /queue.txt
 /queue.txt.lock
 /queue.txt.tmp
+/queue-history.txt
 config/terraform.tfvars
 *.tfstate
 !terraform/state/terraform.tfstate

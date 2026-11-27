@@ -11,7 +11,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
-from portal.queue_file import append_queue, read_entries, youtube_url
+from portal.queue_file import append_history, append_queue, read_entries, youtube_url
 from portal.store import enqueue
 
 from portal.config import MAX_PAYLOAD_CHARS, Settings, read_secrets, read_tf_assignment
@@ -94,6 +94,8 @@ class QueuePublisher:
         self.settings = settings
         self._client = client
         self._last_body: str | None = None
+        self._last_jobs_signature: tuple[tuple[object, ...], ...] | None = None
+        self._last_live: bool | None = None
         self._last_error: str | None = None
         self._site_digest: str | None = None
         self._hero_digest: str | None = None
@@ -112,10 +114,16 @@ class QueuePublisher:
             return self._note_error(exc, "Queue upload failed")
         self._last_body = body
         self._last_error = None
-        print(
-            f"Published s3 queue page {self.settings.queue_object_key} ({len(jobs)} jobs).",
-            flush=True,
+        signature = tuple(
+            (job.id, job.kind, job.status, job.updated_at, job.detail)
+            for job in sorted(jobs, key=lambda item: item.created_at, reverse=True)
         )
+        if signature != self._last_jobs_signature:
+            self._last_jobs_signature = signature
+            print(
+                f"Published s3 queue page {self.settings.queue_object_key} ({len(jobs)} jobs).",
+                flush=True,
+            )
         return None
 
     def publish_site_page(self) -> str | None:
@@ -193,10 +201,12 @@ class QueuePublisher:
         except (BotoCoreError, ClientError, RuntimeError, OSError) as exc:
             return self._note_error(exc, "Status upload failed")
         self._last_error = None
-        print(
-            "Published helper status: " + ("active" if live else "down") + ".",
-            flush=True,
-        )
+        if live != self._last_live:
+            self._last_live = live
+            print(
+                "Published helper status: " + ("active" if live else "down") + ".",
+                flush=True,
+            )
         return None
 
     def accept_uploads(self, run_id: str) -> int:
@@ -228,13 +238,43 @@ class QueuePublisher:
                 client.delete_object(Bucket=bucket, Key=key)
                 if len(raw) > MAX_INTAKE_BYTES:
                     continue
-                text = raw.decode("utf-8", errors="replace").strip()
+                text, web_meta = _parse_intake_payload(raw)
+                web_meta["s3_key"] = key
+                last_modified = item.get("LastModified")
+                if last_modified is not None:
+                    web_meta["s3_last_modified"] = (
+                        last_modified.isoformat()
+                        if hasattr(last_modified, "isoformat")
+                        else str(last_modified)
+                    )
+                received_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                 url = youtube_url(text)
                 if url is None:
+                    append_history(
+                        self.settings.history_file,
+                        timestamp=received_at,
+                        status="invalid",
+                        url=text,
+                        meta=web_meta,
+                    )
                     continue
                 if not append_queue(self.settings.queue_text_file, url):
+                    append_history(
+                        self.settings.history_file,
+                        timestamp=received_at,
+                        status="duplicate",
+                        url=url,
+                        meta=web_meta,
+                    )
                     print(f"Already in the queue: {url}", flush=True)
                     continue
+                append_history(
+                    self.settings.history_file,
+                    timestamp=received_at,
+                    status="accepted",
+                    url=url,
+                    meta=web_meta,
+                )
                 enqueue(self.settings, "echo", url)
                 accepted += 1
             if not page.get("IsTruncated"):
@@ -335,6 +375,32 @@ class QueuePublisher:
         raise RuntimeError(
             "AWS credentials are missing from config/secrets/secrets.env."
         )
+
+
+def _parse_intake_payload(raw: bytes) -> tuple[str, dict[str, str]]:
+    """Support both JSON intake payloads (with web metadata) and plain-text URLs."""
+    text = raw.decode("utf-8", errors="replace").strip()
+    if text.startswith("{"):
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, dict) and isinstance(parsed.get("url"), str):
+            meta: dict[str, str] = {}
+            for field in (
+                "ip",
+                "submitted_at",
+                "timezone",
+                "language",
+                "user_agent",
+                "referrer",
+                "page_url",
+            ):
+                val = parsed.get(field)
+                if isinstance(val, str) and val.strip():
+                    meta[field] = val.strip()
+            return parsed["url"].strip(), meta
+    return text, {}
 
 
 def _public_error(exc: BaseException) -> str:

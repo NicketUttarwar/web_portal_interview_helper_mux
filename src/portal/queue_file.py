@@ -241,3 +241,32 @@ def record_lookup(path: Path, url: str, *, title: str = "", failed: bool = False
         return "written"
     finally:
         _unlock(handle)
+
+
+def _clean_field(value: str, *, limit: int = 500) -> str:
+    return " ".join(value.replace("\t", " ").splitlines()).strip()[:limit]
+
+
+def append_history(
+    path: Path,
+    *,
+    timestamp: str,
+    status: str,
+    url: str,
+    meta: dict[str, str] | None = None,
+) -> None:
+    """Append one web request record to queue-history.txt."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fields = [
+        _clean_field(timestamp, limit=64),
+        _clean_field(status, limit=32),
+        _clean_field(url, limit=2000),
+    ]
+    if meta:
+        for key, value in meta.items():
+            cleaned = _clean_field(str(value or ""))
+            if cleaned:
+                fields.append(f"{_clean_field(key, limit=32)}={cleaned}")
+    line = "\t".join(fields) + "\n"
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(line)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import signal
+import sys
 import time
 from uuid import uuid4
 
@@ -42,33 +43,103 @@ def serve(settings: Settings | None = None) -> int:
     _publish(publisher, settings)
     last_publish = time.monotonic()
     last_status = time.monotonic()
-    try:
-        while not stop:
-            changed = episodes.poll()
-            if run_one(settings) is not None:
-                changed = True
-            if publisher.accept_uploads(run_id):
-                changed = True
-            titles.spawn_missing()
-            now = time.monotonic()
-            if changed or now - last_publish >= settings.publish_interval_seconds:
-                _publish(publisher, settings)
-                last_publish = now
-            if titles.poll() or now - last_status >= settings.status_interval_seconds:
-                publisher.publish_presence(active=True, run_id=run_id)
-                last_status = now
-            if stop:
-                break
-            time.sleep(0.4)
-    finally:
-        episodes.stop()
-        titles.stop()
-        publisher.publish_presence(active=False, run_id=run_id)
-        publisher.discard_uploads(run_id)
-        _publish(publisher, settings)
-        lock.close()
+    with _Spinner() as spinner:
+        try:
+            while not stop:
+                changed = episodes.poll()
+                if run_one(settings) is not None:
+                    changed = True
+                if publisher.accept_uploads(run_id):
+                    changed = True
+                titles.spawn_missing()
+                now = time.monotonic()
+                if changed or now - last_publish >= settings.publish_interval_seconds:
+                    _publish(publisher, settings)
+                    last_publish = now
+                if titles.poll() or now - last_status >= settings.status_interval_seconds:
+                    publisher.publish_presence(active=True, run_id=run_id)
+                    last_status = now
+                if stop:
+                    break
+                for _ in range(4):
+                    if stop:
+                        break
+                    spinner.tick()
+                    time.sleep(0.1)
+        finally:
+            spinner.clear()
+            episodes.stop()
+            titles.stop()
+            publisher.publish_presence(active=False, run_id=run_id)
+            publisher.discard_uploads(run_id)
+            _publish(publisher, settings)
+            lock.close()
     print("Bridge stopped. The website light is off and new text is not accepted.", flush=True)
     return 0
+
+
+class _SpinnerStream:
+    """Clears the active spinner line before any normal print output."""
+
+    def __init__(self, stream, spinner: _Spinner) -> None:
+        self._stream = stream
+        self._spinner = spinner
+
+    def write(self, data: str) -> int:
+        if data:
+            self._spinner.clear()
+        return self._stream.write(data)
+
+    def flush(self) -> None:
+        self._stream.flush()
+
+    def isatty(self) -> bool:
+        return bool(getattr(self._stream, "isatty", lambda: False)())
+
+    def __getattr__(self, name: str):
+        return getattr(self._stream, name)
+
+
+class _Spinner:
+    """Single-line ASCII spinning wheel for interactive terminals."""
+
+    _FRAMES = ("|", "/", "-", "\\")
+
+    def __init__(self, stream=None, label: str = "Bridge running") -> None:
+        self._stream = stream or sys.stdout
+        self._label = label
+        self._enabled = bool(getattr(self._stream, "isatty", lambda: False)())
+        self._index = 0
+        self._visible = False
+        self._orig_stdout = None
+
+    def __enter__(self) -> _Spinner:
+        if self._enabled:
+            self._orig_stdout = sys.stdout
+            sys.stdout = _SpinnerStream(self._orig_stdout, self)
+        return self
+
+    def __exit__(self, *_args) -> None:
+        self.clear()
+        if self._orig_stdout is not None:
+            sys.stdout = self._orig_stdout
+            self._orig_stdout = None
+
+    def tick(self) -> None:
+        if not self._enabled:
+            return
+        frame = self._FRAMES[self._index % len(self._FRAMES)]
+        self._index += 1
+        self._stream.write(f"\r{frame} {self._label}")
+        self._stream.flush()
+        self._visible = True
+
+    def clear(self) -> None:
+        if not self._enabled or not self._visible:
+            return
+        self._stream.write("\r\x1b[2K")
+        self._stream.flush()
+        self._visible = False
 
 
 def _publish(publisher: QueuePublisher, settings: Settings) -> None:

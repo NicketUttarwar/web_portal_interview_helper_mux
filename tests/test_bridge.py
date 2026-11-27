@@ -401,3 +401,88 @@ def test_reads_assignments_without_exporting_them(tmp_path):
     assert read_secrets(secrets)["AWS_SECRET_ACCESS_KEY"] == "def"
     assert read_tf_assignment(tfvars, "s3_bucket_name") == "bucket-a"
     assert read_tf_assignment(tfvars, "aws_region") == "us-east-1"
+
+
+def test_publish_and_presence_only_print_when_state_changes(tmp_path, capsys):
+    _cfg, publisher = _publisher(tmp_path)
+    publisher.publish([])
+    publisher._last_body = None
+    publisher.publish([])
+    assert capsys.readouterr().out.splitlines() == [
+        "Published s3 queue page queue.html (0 jobs).",
+    ]
+
+    publisher.publish_presence(active=True, run_id="run-1")
+    publisher.publish_presence(active=True, run_id="run-1")
+    publisher.publish_presence(active=False, run_id="run-1")
+    publisher.publish_presence(active=False, run_id="run-1")
+    assert capsys.readouterr().out.splitlines() == [
+        "Published helper status: active.",
+        "Published helper status: down.",
+    ]
+
+
+def test_spinner_ticks_ascii_wheel_and_clears_before_log_output():
+    import io
+    import sys
+
+    from portal.bridge import _Spinner
+
+    class _TTYBuffer(io.StringIO):
+        def isatty(self) -> bool:
+            return True
+
+    buf = _TTYBuffer()
+    orig_stdout = sys.stdout
+    sys.stdout = buf
+    try:
+        with _Spinner(stream=buf, label="Bridge running") as spinner:
+            spinner.tick()
+            spinner.tick()
+            print("Accepted 1 note(s) from the website.", flush=True)
+            spinner.tick()
+    finally:
+        sys.stdout = orig_stdout
+
+    output = buf.getvalue()
+    assert "\r| Bridge running" in output
+    assert "\r/ Bridge running" in output
+    assert "\r\x1b[2KAccepted 1 note(s) from the website.\n" in output
+    assert "\r- Bridge running" in output
+    assert output.endswith("\r\x1b[2K")
+
+
+def test_web_requests_are_logged_once_to_queue_history(tmp_path):
+    cfg, publisher = _publisher(tmp_path)
+    watch = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    publisher._client.objects["intake/abc/1.txt"] = json.dumps(
+        {
+            "url": watch,
+            "ip": "203.0.113.42",
+            "timezone": "America/Los_Angeles",
+            "language": "en-US",
+            "user_agent": "Mozilla/5.0 TestBrowser",
+            "referrer": "https://example.com/",
+        }
+    ).encode("utf-8")
+    publisher._client.objects["intake/abc/2.txt"] = json.dumps(
+        {
+            "url": "https://youtu.be/dQw4w9WgXcQ",
+            "ip": "198.51.100.7",
+        }
+    ).encode("utf-8")
+    publisher._client.objects["intake/abc/3.txt"] = b"not a youtube url"
+
+    assert publisher.accept_uploads("abc") == 1
+    assert publisher.accept_uploads("abc") == 0
+
+    lines = cfg.history_file.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 3
+    assert "\taccepted\t" + watch in lines[0]
+    assert "ip=203.0.113.42" in lines[0]
+    assert "timezone=America/Los_Angeles" in lines[0]
+    assert "user_agent=Mozilla/5.0 TestBrowser" in lines[0]
+    assert "s3_key=intake/abc/1.txt" in lines[0]
+    assert "\tduplicate\t" + watch in lines[1]
+    assert "ip=198.51.100.7" in lines[1]
+    assert "\tinvalid\tnot a youtube url" in lines[2]

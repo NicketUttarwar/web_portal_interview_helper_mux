@@ -694,13 +694,44 @@ html.motion .house-layer{opacity:0}
       Object.keys(data.upload.fields).forEach(function (key) {
         body.append(key, data.upload.fields[key]);
       });
-      body.append("file", new Blob([url], {type: "text/plain; charset=utf-8"}), "url-" + Date.now() + ".txt");
-      return fetch(data.upload.url, {method: "POST", body: body}).then(function (response) {
-        if (response.status !== 204 && response.status !== 201 && response.status !== 200) throw new Error("refused");
-        field.value = "";
-        if (pending.indexOf(url) === -1 && serverQueue.map(queueUrl).indexOf(url) === -1) pending.unshift(url);
-        renderQueue();
-        note.textContent = "Added to the queue. The title fills in on this list once it is looked up.";
+      var getIp = function () {
+        if (window.__zsmClientIp !== undefined) return Promise.resolve(window.__zsmClientIp);
+        var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 1500) : null;
+        return fetch("https://api.ipify.org?format=json", ctrl ? {signal: ctrl.signal} : {})
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) {
+            if (timer) clearTimeout(timer);
+            window.__zsmClientIp = (j && typeof j.ip === "string") ? j.ip : "";
+            return window.__zsmClientIp;
+          })
+          .catch(function () {
+            if (timer) clearTimeout(timer);
+            window.__zsmClientIp = "";
+            return "";
+          });
+      };
+      return getIp().then(function (ip) {
+        var tz = "";
+        try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (_e) {}
+        var payload = JSON.stringify({
+          url: url,
+          submitted_at: new Date().toISOString(),
+          ip: ip || "",
+          timezone: tz,
+          language: navigator.language || "",
+          user_agent: navigator.userAgent || "",
+          referrer: document.referrer || "",
+          page_url: window.location.href || ""
+        });
+        body.append("file", new Blob([payload], {type: "application/json; charset=utf-8"}), "url-" + Date.now() + ".txt");
+        return fetch(data.upload.url, {method: "POST", body: body}).then(function (response) {
+          if (response.status !== 204 && response.status !== 201 && response.status !== 200) throw new Error("refused");
+          field.value = "";
+          if (pending.indexOf(url) === -1 && serverQueue.map(queueUrl).indexOf(url) === -1) pending.unshift(url);
+          renderQueue();
+          note.textContent = "Added to the queue. The title fills in on this list once it is looked up.";
+        });
       });
     }).catch(function () {
       paint(null);

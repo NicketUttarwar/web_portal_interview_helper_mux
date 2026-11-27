@@ -27,9 +27,16 @@ class Settings:
     status_interval_seconds: float = 5
     status_ttl_seconds: float = 12
     queue_text_file: Path = Path("queue.txt")
+    queue_history_file: Path | None = None
     title_lookup_timeout_seconds: float = 30
     orchestrations_dir: Path = Path("ASSETS/orchestrations")
     orchestrate_gap_seconds: float = 5
+
+    @property
+    def history_file(self) -> Path:
+        if self.queue_history_file is not None:
+            return self.queue_history_file
+        return self.queue_text_file.with_name("queue-history.txt")
 
     def job_dir(self, job_id: str) -> Path:
         relative = self.job_dir_pattern.format(job_id=job_id)
@@ -62,6 +69,9 @@ def load_settings(root: Path | None = None) -> Settings:
         status_interval_seconds=float(defaults.get("status_interval_seconds", 5)),
         status_ttl_seconds=float(defaults.get("status_ttl_seconds", 12)),
         queue_text_file=_under_root(repo, str(defaults.get("queue_text_file", "queue.txt"))),
+        queue_history_file=_under_root(
+            repo, str(defaults.get("queue_history_file", "queue-history.txt"))
+        ),
         title_lookup_timeout_seconds=float(defaults.get("title_lookup_timeout_seconds", 30)),
         orchestrations_dir=_under_root(
             repo, str(defaults.get("orchestrations_dir", "ASSETS/orchestrations"))
