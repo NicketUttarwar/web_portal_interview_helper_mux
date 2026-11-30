@@ -177,7 +177,7 @@ def test_site_text_is_accepted_only_for_the_live_run(tmp_path):
     publisher._client.objects["intake/old/note.txt"] = b"left after shutdown"
     publisher.discard_uploads("old")
     assert publisher.accept_uploads("abc") == 1
-    assert cfg.queue_text_file.read_text(encoding="utf-8").splitlines() == [url]
+    assert cfg.queue_text_file.read_text(encoding="utf-8").splitlines() == [url + "\t\t\t0.65"]
     jobs = list_visible(cfg)
     assert jobs[0].payload == url
     assert "intake/abc/note.txt" not in publisher._client.objects
@@ -193,7 +193,7 @@ def test_the_same_video_is_not_added_twice(tmp_path):
     publisher._client.objects["intake/abc/a.txt"] = watch.encode()
     publisher._client.objects["intake/abc/b.txt"] = b"https://youtu.be/dQw4w9WgXcQ?si=tracking"
     assert publisher.accept_uploads("abc") == 1
-    assert cfg.queue_text_file.read_text(encoding="utf-8").splitlines() == [watch]
+    assert cfg.queue_text_file.read_text(encoding="utf-8").splitlines() == [watch + "\t\t\t0.65"]
 
 
 def test_a_title_is_stored_on_the_same_line_and_still_dedupes(tmp_path):
@@ -215,9 +215,10 @@ def test_status_lists_each_url_with_its_title(tmp_path):
     assert publisher.publish_presence(active=False, run_id="run-1") is None
     document = json.loads(publisher._client.objects["status.json"])
     assert document["queue"] == ["fromlocal", watch]
+    assert document["ideal_fraction_of_source"] == 0.65
     assert document["entries"] == [
-        {"url": "fromlocal", "title": "", "lookup": ""},
-        {"url": watch, "title": "Rick Astley", "lookup": ""},
+        {"url": "fromlocal", "title": "", "lookup": "", "ideal_fraction_of_source": 0.65},
+        {"url": watch, "title": "Rick Astley", "lookup": "", "ideal_fraction_of_source": 0.65},
     ]
 
 

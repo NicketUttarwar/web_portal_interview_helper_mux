@@ -34,11 +34,12 @@ resource "aws_s3_bucket_cors_configuration" "zero_shot_media_website" {
 }
 
 resource "aws_s3_object" "index" {
-  bucket       = aws_s3_bucket.zero_shot_media_website.id
-  key          = "index.html"
-  source       = "${path.module}/../site/index.html"
-  etag         = filemd5("${path.module}/../site/index.html")
-  content_type = "text/html; charset=utf-8"
+  bucket        = aws_s3_bucket.zero_shot_media_website.id
+  key           = "index.html"
+  source        = "${path.module}/../site/index.html"
+  etag          = filemd5("${path.module}/../site/index.html")
+  content_type  = "text/html; charset=utf-8"
+  cache_control = "no-cache, no-store, must-revalidate"
 }
 
 resource "aws_s3_object" "hero" {

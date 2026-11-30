@@ -90,9 +90,10 @@ def _row(job: Job) -> str:
 class QueuePublisher:
     """Uploads the queue page and the heartbeat the website uses for its light."""
 
-    def __init__(self, settings: Settings, client=None) -> None:
+    def __init__(self, settings: Settings, client=None, keep_fraction: float = 0.65) -> None:
         self.settings = settings
         self._client = client
+        self.keep_fraction = keep_fraction
         self._last_body: str | None = None
         self._last_jobs_signature: tuple[tuple[object, ...], ...] | None = None
         self._last_live: bool | None = None
@@ -177,10 +178,17 @@ class QueuePublisher:
             active = False
             self._note_error(exc, "Intake link failed")
         live = bool(active and upload)
-        entries = [
-            {"url": url, "title": title, "lookup": lookup}
-            for url, title, lookup in reversed(read_entries(self.settings.queue_text_file))
-        ]
+        entries = []
+        for url, title, lookup, fraction in reversed(read_entries(self.settings.queue_text_file)):
+            shown = self.keep_fraction if fraction is None else fraction
+            entries.append(
+                {
+                    "url": url,
+                    "title": title,
+                    "lookup": lookup,
+                    "ideal_fraction_of_source": shown,
+                }
+            )
         document = {
             "active": live,
             "queue_live": live,
@@ -188,6 +196,7 @@ class QueuePublisher:
             "published_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "ttl_seconds": int(self.settings.status_ttl_seconds),
             "run_id": run_id if live else "",
+            "ideal_fraction_of_source": self.keep_fraction,
             "upload": upload,
             "queue": [item["url"] for item in entries],
             "entries": entries,
@@ -238,7 +247,9 @@ class QueuePublisher:
                 client.delete_object(Bucket=bucket, Key=key)
                 if len(raw) > MAX_INTAKE_BYTES:
                     continue
-                text, web_meta = _parse_intake_payload(raw)
+                text, web_meta, fraction = _parse_intake_payload(
+                    raw, fallback=self.keep_fraction
+                )
                 web_meta["s3_key"] = key
                 last_modified = item.get("LastModified")
                 if last_modified is not None:
@@ -258,7 +269,7 @@ class QueuePublisher:
                         meta=web_meta,
                     )
                     continue
-                if not append_queue(self.settings.queue_text_file, url):
+                if not append_queue(self.settings.queue_text_file, url, fraction=fraction):
                     append_history(
                         self.settings.history_file,
                         timestamp=received_at,
@@ -377,8 +388,15 @@ class QueuePublisher:
         )
 
 
-def _parse_intake_payload(raw: bytes) -> tuple[str, dict[str, str]]:
-    """Support both JSON intake payloads (with web metadata) and plain-text URLs."""
+def _parse_intake_payload(
+    raw: bytes, *, fallback: float = 0.65
+) -> tuple[str, dict[str, str], float]:
+    """Support both JSON intake payloads (with web metadata) and plain-text URLs.
+
+    The keep fraction is clamped to 0.10–1.00. A bad or missing value uses ``fallback``.
+    """
+    from portal.fraction import clamp_fraction
+
     text = raw.decode("utf-8", errors="replace").strip()
     if text.startswith("{"):
         try:
@@ -399,8 +417,9 @@ def _parse_intake_payload(raw: bytes) -> tuple[str, dict[str, str]]:
                 val = parsed.get(field)
                 if isinstance(val, str) and val.strip():
                     meta[field] = val.strip()
-            return parsed["url"].strip(), meta
-    return text, {}
+            fraction = clamp_fraction(parsed.get("ideal_fraction_of_source"), fallback)
+            return parsed["url"].strip(), meta, fraction
+    return text, {}, fallback
 
 
 def _public_error(exc: BaseException) -> str:

@@ -142,11 +142,11 @@ class QueueOrchestrator:
         entries = read_entries(self.settings.queue_text_file)
         if not entries:
             return False
-        url = entries[0][0]
+        url, _title, _lookup, fraction = entries[0]
         canonical = youtube_url(url)
         if canonical is None:
             run_dir = self._make_run_dir(url)
-            self._write_request(run_dir, url, argv=[], started_at=_now())
+            self._write_request(run_dir, url, argv=[], started_at=_now(), fraction=fraction)
             _touch(run_dir / "stdout.log")
             _touch(run_dir / "stderr.log")
             self._settle = _Settle(url, run_dir, None, "not a YouTube URL")
@@ -155,9 +155,9 @@ class QueueOrchestrator:
         if python is None:
             self._log_missing()
             return False
-        return self._spawn(canonical, python)
+        return self._spawn(canonical, python, fraction)
 
-    def _spawn(self, url: str, python: Path) -> bool:
+    def _spawn(self, url: str, python: Path, fraction: float | None) -> bool:
         run_dir = self._make_run_dir(url)
         exit_file = run_dir / "exit_code.txt"
         argv = [
@@ -171,7 +171,7 @@ class QueueOrchestrator:
             url,
         ]
         started_at = _now()
-        self._write_request(run_dir, url, argv, started_at)
+        self._write_request(run_dir, url, argv, started_at, fraction=fraction)
         stdout = (run_dir / "stdout.log").open("wb")
         stderr = (run_dir / "stderr.log").open("wb")
         try:
@@ -369,14 +369,33 @@ class QueueOrchestrator:
     def _clear_current(self) -> None:
         self._current_path().unlink(missing_ok=True)
 
-    def _write_request(self, run_dir: Path, url: str, argv: list[str], started_at: str) -> None:
+    def _write_request(
+        self,
+        run_dir: Path,
+        url: str,
+        argv: list[str],
+        started_at: str,
+        fraction: float | None,
+    ) -> None:
+        from portal.fraction import read_product_default
+
+        kept = fraction if fraction is not None else read_product_default(self.settings.product_dir)
         payload = {
             "url": url,
             "argv": argv,
             "cwd": str(self.settings.product_dir),
             "started_at": started_at,
+            "ideal_fraction_of_source": kept,
         }
         (run_dir / "request.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        drop = self.settings.product_dir / "ASSETS" / "portal_intake.json"
+        drop.parent.mkdir(parents=True, exist_ok=True)
+        temporary = drop.with_suffix(".json.tmp")
+        temporary.write_text(
+            json.dumps({"url": url, "ideal_fraction_of_source": kept}, indent=2),
+            encoding="utf-8",
+        )
+        temporary.replace(drop)
 
     def _write_result(
         self,

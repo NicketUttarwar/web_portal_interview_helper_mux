@@ -90,6 +90,10 @@ html.motion .intake-wave span{animation:desk-bar 1.05s ease-in-out infinite}
 .submit-url .lede{max-width:40rem}
 .url-form{display:grid;grid-template-columns:1fr auto;gap:12px;margin-top:28px}
 .url-form label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.keep-share{grid-column:1 / -1;display:grid;gap:8px}
+.keep-share label{position:static;width:auto;height:auto;overflow:visible;clip:auto;color:#a3b0c7;font-size:15px}
+#keep-fraction{width:100%;accent-color:#6ef0ff}
+#keep-fraction:disabled{opacity:.55}
 #youtube-url{width:100%;min-height:64px;border:1px solid #c9d4ea;border-radius:16px;background:#10141f;color:#f5f8ff;padding:0 18px;font:18px/1.3 "Avenir Next","Segoe UI",sans-serif}
 #youtube-url:disabled{opacity:.55}
 #url-submit{min-height:64px;padding:0 28px;border:0;border-radius:999px;background:#6ef0ff;color:#070910;font-family:var(--f-display);font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
@@ -243,16 +247,20 @@ html.motion .house-layer{opacity:0}
       <p class="lede">Add a YouTube URL and magically turn the audio from it into a mastered podcast episode. It works best on interview or topic explainer videos.</p>
       <p class="lede" id="submit-note">Status is off. No new items will be accepted.</p>
       <form class="url-form" id="url-form">
+        <div class="keep-share">
+          <label for="keep-fraction">Share of the source to keep <span id="keep-fraction-value">65%</span></label>
+          <input id="keep-fraction" type="range" min="10" max="100" step="1" value="65" disabled>
+        </div>
         <label for="youtube-url">YouTube URL</label>
         <input id="youtube-url" type="url" inputmode="url" autocomplete="off" disabled placeholder="https://www.youtube.com/watch?v=">
         <button id="url-submit" type="submit" disabled>Add to queue</button>
       </form>
       <div class="url-board" id="url-board">
         <p class="desk-kicker">The queue</p>
-        <p class="url-how">Each row is one accepted video. The first column is the URL that was submitted. The second column is the video title, filled in after lookup.</p>
+        <p class="url-how">Each row is one accepted video. The first column is the URL that was submitted. The second column is the video title, filled in after lookup, with the keep share beside it.</p>
         <p class="url-empty" id="url-empty">No URLs yet.</p>
         <table class="url-table" id="url-table">
-          <caption class="sr">Accepted videos. The first column is the URL. The second column is the video title.</caption>
+          <caption class="sr">Accepted videos. The first column is the URL. The second column is the video title and the keep share.</caption>
           <thead>
             <tr><th>URL</th><th>Title</th></tr>
           </thead>
@@ -551,6 +559,9 @@ html.motion .house-layer{opacity:0}
   var note = document.getElementById("submit-note");
   var empty = document.getElementById("url-empty");
   var field = document.getElementById("youtube-url");
+  var slider = document.getElementById("keep-fraction");
+  var sliderValue = document.getElementById("keep-fraction-value");
+  var sliderLocked = false;
   var form = document.getElementById("url-form");
   var button = document.getElementById("url-submit");
   var list = document.getElementById("url-queue");
@@ -598,6 +609,20 @@ html.motion .house-layer{opacity:0}
     if (item && typeof item === "object" && item.lookup) return String(item.lookup);
     return "";
   }
+  function keepPercent(item) {
+    var value = item && typeof item === "object" ? Number(item.ideal_fraction_of_source) : NaN;
+    if (!isFinite(value)) return "";
+    return Math.round(value * 100) + "%";
+  }
+  function paintSlider(data) {
+    if (!slider) return;
+    var value = data && typeof data.ideal_fraction_of_source === "number" ? data.ideal_fraction_of_source : null;
+    if (value !== null && !sliderLocked) {
+      slider.value = String(Math.round(value * 100));
+      sliderLocked = true;
+    }
+    if (sliderValue) sliderValue.textContent = slider.value + "%";
+  }
   function alreadyQueued(url) {
     var key = youtubeUrl(url);
     return pending.concat(serverQueue).some(function (item) { return youtubeUrl(queueUrl(item)) === key; });
@@ -626,7 +651,8 @@ html.motion .house-layer{opacity:0}
         url: url,
         title: title,
         failed: failed,
-        waiting: !title && !failed && !!youtubeUrl(url)
+        waiting: !title && !failed && !!youtubeUrl(url),
+        item: item
       });
     });
     list.replaceChildren.apply(list, rows.map(function (row) {
@@ -635,7 +661,9 @@ html.motion .house-layer{opacity:0}
       var titleCell = document.createElement("td");
       urlCell.textContent = row.url;
       titleCell.className = "url-title" + (row.waiting || row.failed ? " is-pending" : "");
-      titleCell.textContent = row.title || (row.failed ? "Lookup unsuccessful" : (row.waiting ? "Looking up title…" : ""));
+      var share = keepPercent(row.item);
+      var title = row.title || (row.failed ? "Lookup unsuccessful" : (row.waiting ? "Looking up title…" : ""));
+      titleCell.textContent = share ? (title ? title + " · " + share : share) : title;
       item.append(urlCell, titleCell);
       return item;
     }));
@@ -651,7 +679,9 @@ html.motion .house-layer{opacity:0}
     head.setAttribute("aria-label", on ? liveCopy : downCopy);
     note.textContent = on ? liveCopy : downCopy;
     field.disabled = !on;
+    if (slider) slider.disabled = !on;
     button.disabled = !on;
+    paintSlider(data);
     var incoming = data && Array.isArray(data.entries) ? data.entries : (data && Array.isArray(data.queue) ? data.queue : null);
     if (incoming) serverQueue = incoming.slice();
     renderQueue();
@@ -665,6 +695,10 @@ html.motion .house-layer{opacity:0}
   function tick() {
     readStatus().then(paint).catch(function () { paint(null); });
   }
+  if (slider) slider.addEventListener("input", function () {
+    sliderLocked = true;
+    if (sliderValue) sliderValue.textContent = slider.value + "%";
+  });
   tick();
   setInterval(tick, 4000);
   form.addEventListener("submit", function (event) {
@@ -716,6 +750,7 @@ html.motion .house-layer{opacity:0}
         try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (_e) {}
         var payload = JSON.stringify({
           url: url,
+          ideal_fraction_of_source: slider ? Number(slider.value) / 100 : 0.65,
           submitted_at: new Date().toISOString(),
           ip: ip || "",
           timezone: tz,

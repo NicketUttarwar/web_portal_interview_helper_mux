@@ -28,7 +28,10 @@ def serve(settings: Settings | None = None) -> int:
     for caught in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(caught, request_stop)
 
-    publisher = QueuePublisher(settings)
+    from portal.fraction import read_product_default
+
+    keep_fraction = read_product_default(settings.product_dir)
+    publisher = QueuePublisher(settings, keep_fraction=keep_fraction)
     titles = TitleLookups(settings)
     episodes = QueueOrchestrator(settings)
     run_id = uuid4().hex

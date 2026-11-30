@@ -64,7 +64,7 @@ class TitleLookups:
         self._pending: dict[str, str] = {}
 
     def spawn_missing(self) -> None:
-        for url, title, lookup in read_entries(self.settings.queue_text_file):
+        for url, title, lookup, _fraction in read_entries(self.settings.queue_text_file):
             canonical = youtube_url(url)
             if not canonical or title or lookup == "failed" or canonical in self._started:
                 continue

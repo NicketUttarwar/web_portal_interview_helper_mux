@@ -50,10 +50,11 @@ def _video_id(parsed) -> str | None:
     return found if _VIDEO_ID.fullmatch(found) else None
 
 
-def parse_queue_line(raw: str) -> tuple[str, str, str] | None:
-    """One queue line is a URL, an optional title, and an optional lookup state.
+def parse_queue_line(raw: str) -> tuple[str, str, str, float | None] | None:
+    """One queue line is a URL, an optional title, an optional lookup state, and an optional keep fraction.
 
     ``failed`` in the third field means the title lookup ended without a title.
+    A missing fourth field means the file default. Old three-field lines still parse.
     """
     line = raw.strip()
     if not line:
@@ -66,22 +67,33 @@ def parse_queue_line(raw: str) -> tuple[str, str, str] | None:
     lookup = parts[2].strip() if len(parts) > 2 else ""
     if lookup != "failed":
         lookup = ""
-    return url, title, lookup
+    fraction: float | None = None
+    if len(parts) > 3 and parts[3].strip():
+        try:
+            fraction = float(parts[3].strip())
+        except ValueError:
+            fraction = None
+    return url, title, lookup, fraction
 
 
 def clean_title(value: str) -> str:
     return " ".join(value.replace("\t", " ").split())[:300]
 
 
-def _format_line(url: str, title: str, lookup: str) -> str:
-    if lookup == "failed":
-        return f"{url}\t\tfailed"
-    if title:
-        return f"{url}\t{title}"
-    return url
+def _format_line(url: str, title: str, lookup: str, fraction: float | None = None) -> str:
+    from portal.fraction import format_fraction
+
+    if fraction is None:
+        if lookup == "failed":
+            return f"{url}\t\tfailed"
+        if title:
+            return f"{url}\t{title}"
+        return url
+    lookup_field = "failed" if lookup == "failed" else ""
+    return f"{url}\t{title}\t{lookup_field}\t{format_fraction(fraction)}"
 
 
-def read_entries(path: Path) -> list[tuple[str, str, str]]:
+def read_entries(path: Path) -> list[tuple[str, str, str, float | None]]:
     """Read a complete queue file. A reader does not take the writer lock."""
     if not path.is_file():
         return []
@@ -98,7 +110,7 @@ def read_entries(path: Path) -> list[tuple[str, str, str]]:
 
 
 def read_queue(path: Path) -> list[str]:
-    return [url for url, _title, _lookup in read_entries(path)]
+    return [url for url, _title, _lookup, _fraction in read_entries(path)]
 
 
 def _queue_key(url: str) -> str:
@@ -164,11 +176,11 @@ def remove_queue(path: Path, url: str) -> str:
     try:
         kept: list[str] = []
         removed = False
-        for entry_url, entry_title, entry_lookup in read_entries(path):
+        for entry_url, entry_title, entry_lookup, entry_fraction in read_entries(path):
             if _queue_key(entry_url) == stored:
                 removed = True
                 continue
-            kept.append(_format_line(entry_url, entry_title, entry_lookup))
+            kept.append(_format_line(entry_url, entry_title, entry_lookup, entry_fraction))
         if not removed:
             return "absent"
         _replace_lines(path, kept)
@@ -177,7 +189,7 @@ def remove_queue(path: Path, url: str) -> str:
         _unlock(handle)
 
 
-def append_queue(path: Path, url: str) -> bool:
+def append_queue(path: Path, url: str, fraction: float | None = None) -> bool:
     """Append the URL. Return False when that video is already in the file."""
     stored = _queue_key(url)
     if not stored:
@@ -187,11 +199,11 @@ def append_queue(path: Path, url: str) -> bool:
     if handle is None:
         raise TimeoutError(f"Queue file is busy: {path}")
     try:
-        existing = {_queue_key(url) for url, _title, _lookup in read_entries(path)}
+        existing = {_queue_key(url) for url, _title, _lookup, _fraction in read_entries(path)}
         if stored in existing:
             return False
         lines = [_format_line(*entry) for entry in read_entries(path)]
-        lines.append(stored)
+        lines.append(_format_line(stored, "", "", fraction))
         _replace_lines(path, lines)
         return True
     finally:
@@ -223,17 +235,17 @@ def record_lookup(path: Path, url: str, *, title: str = "", failed: bool = False
         entries = read_entries(path)
         changed = False
         updated: list[str] = []
-        for entry_url, entry_title, entry_lookup in entries:
+        for entry_url, entry_title, entry_lookup, entry_fraction in entries:
             if _queue_key(entry_url) != stored:
-                updated.append(_format_line(entry_url, entry_title, entry_lookup))
+                updated.append(_format_line(entry_url, entry_title, entry_lookup, entry_fraction))
                 continue
             if entry_title and lookup == "failed":
-                updated.append(_format_line(entry_url, entry_title, ""))
+                updated.append(_format_line(entry_url, entry_title, "", entry_fraction))
                 continue
             if entry_title == cleaned and entry_lookup == lookup:
-                updated.append(_format_line(entry_url, entry_title, entry_lookup))
+                updated.append(_format_line(entry_url, entry_title, entry_lookup, entry_fraction))
                 continue
-            updated.append(_format_line(entry_url, cleaned, lookup))
+            updated.append(_format_line(entry_url, cleaned, lookup, entry_fraction))
             changed = True
         if not changed:
             return "ready"
