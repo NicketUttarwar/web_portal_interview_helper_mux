@@ -49,3 +49,11 @@ resource "aws_s3_object" "hero" {
   etag         = filemd5("${path.module}/../site/hero.jpg")
   content_type = "image/jpeg"
 }
+
+resource "aws_s3_object" "podcast" {
+  bucket       = aws_s3_bucket.zero_shot_media_website.id
+  key          = "podcast.jpg"
+  source       = "${path.module}/../site/podcast.jpg"
+  etag         = filemd5("${path.module}/../site/podcast.jpg")
+  content_type = "image/jpeg"
+}

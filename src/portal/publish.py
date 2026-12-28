@@ -17,6 +17,8 @@ from portal.store import enqueue
 from portal.config import MAX_PAYLOAD_CHARS, Settings, read_secrets, read_tf_assignment
 from portal.models import Job
 
+# Pictures the homepage loads by a relative path.
+SITE_IMAGES = ("hero.jpg", "podcast.jpg")
 MAX_INTAKE_BYTES = min(MAX_PAYLOAD_CHARS, 100_000)
 _S3_CONFIG = Config(signature_version="s3v4", s3={"addressing_style": "virtual"})
 
@@ -99,7 +101,7 @@ class QueuePublisher:
         self._last_live: bool | None = None
         self._last_error: str | None = None
         self._site_digest: str | None = None
-        self._hero_digest: str | None = None
+        self._image_digests: dict[str, str] = {}
 
     def publish(self, jobs: list[Job]) -> str | None:
         body = render_queue_html(jobs)
@@ -146,27 +148,31 @@ class QueuePublisher:
             self._site_digest = digest
             self._last_error = None
             print("Published site page index.html.", flush=True)
-        return self._publish_hero()
+        for name in SITE_IMAGES:
+            error = self._publish_image(name)
+            if error is not None:
+                return error
+        return None
 
-    def _publish_hero(self) -> str | None:
-        """Upload the opening portrait next to the homepage.
+    def _publish_image(self, name: str) -> str | None:
+        """Upload one picture next to the homepage.
 
         The homepage is the only HTML object this process sends. A relative
         image on that page stays blank in the bucket unless this file goes too.
         """
-        path = self.settings.root / "site" / "hero.jpg"
+        path = self.settings.root / "site" / name
         if not path.is_file():
             return None
         body = path.read_bytes()
         digest = hashlib.md5(body).hexdigest()
-        if digest == self._hero_digest:
+        if digest == self._image_digests.get(name):
             return None
         try:
-            self._put("hero.jpg", body, "image/jpeg")
+            self._put(name, body, "image/jpeg")
         except (BotoCoreError, ClientError, RuntimeError, OSError) as exc:
-            return self._note_error(exc, "Hero image upload failed")
-        self._hero_digest = digest
-        print("Published site image hero.jpg.", flush=True)
+            return self._note_error(exc, f"Site image {name} upload failed")
+        self._image_digests[name] = digest
+        print(f"Published site image {name}.", flush=True)
         return None
 
     def publish_presence(self, *, active: bool, run_id: str) -> str | None:
