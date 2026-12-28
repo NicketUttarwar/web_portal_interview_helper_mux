@@ -73,21 +73,52 @@ html.motion .intake-wave span{animation:desk-bar 1.05s ease-in-out infinite}
 #about .person-note{max-width:42ch}
 @media (max-width:700px){#about .person{grid-template-columns:minmax(0,1fr)}}
 .site-head.is-hidden{transform:none}
-.live-pill{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:0 16px;border:2px solid #5a6478;border-radius:999px;background:#1c2433;color:#e6ecf6;font-family:var(--f-display);font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
-.site-head .live-pill{margin-left:auto}
-.live-bulb{width:18px;height:18px;border-radius:50%;background:#2a3142;box-shadow:inset 0 0 0 2px #5a6478;flex:none}
-.site-head[data-queue="live"] .live-pill,.submit-url[data-queue="live"] .live-pill{background:#6ef0ff;color:#070910;border-color:#6ef0ff;box-shadow:0 0 22px rgba(110,240,255,.8)}
-.site-head[data-queue="live"] .live-bulb,.submit-url[data-queue="live"] .live-bulb{background:#07343a;box-shadow:0 0 0 3px rgba(7,9,16,.18),0 0 14px #fff}
-.submit-head{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin:0 0 14px}
-.submit-head .h2{margin:0}
-.submit-url .live-pill{gap:7px;min-height:28px;margin-left:auto;padding:0 10px;border-width:1px;border-radius:8px;font-size:11px;letter-spacing:.1em;flex:none}
-@media (max-width:700px){.submit-head{align-items:flex-start;flex-wrap:wrap}}
-.submit-url .live-bulb{width:10px;height:10px;box-shadow:inset 0 0 0 1px #5a6478}
-.submit-url[data-queue="live"] .live-pill{box-shadow:0 0 12px rgba(110,240,255,.55)}
-.submit-url[data-queue="live"] .live-bulb{box-shadow:0 0 0 2px rgba(7,9,16,.18),0 0 8px #fff}
-.submit-url{padding:clamp(64px,8vw,120px) 0;background:#070910;color:#e6ecf6}
-.submit-url .wrap{max-width:920px}
-.submit-url .lede{max-width:40rem}
+.site-head.is-hidden::before{opacity:1}
+.status-dot{position:absolute;top:5px;right:10px;display:flex;align-items:center;gap:4px;margin:0;color:var(--fg2);font:500 8px/1 var(--f-text);opacity:.75;pointer-events:none}
+.status-dot i{width:4px;height:4px;border-radius:50%;background:var(--ash)}
+.site-head[data-queue="live"] .status-dot i{background:var(--ember)}
+.site-head .nav{margin-left:auto}
+.btn.try-btn{--b-bg:var(--ember);--b-fg:var(--ink);--b-fill:var(--pearl);padding:.9em 1.25em}
+.submit-url{padding:max(clamp(64px,8vw,120px),calc(var(--head-h) + 28px)) 0 clamp(64px,8vw,120px);background:#070910;color:#e6ecf6}
+.submit-url .wrap{max-width:1240px}
+.submit-url .lede{max-width:40rem;margin-top:16px}
+.submit-url{scroll-margin-top:calc(var(--head-h) - 1px)}
+.free-note{margin:18px 0 0;color:#c9d4ea;font-size:17px;line-height:1.5}
+.free-note b{color:#6ef0ff}
+.guide{margin:36px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.guide-step{display:flex;flex-direction:column;border:1px solid #2a3344;border-radius:16px;background:#10141f;overflow:hidden}
+.g3{display:block;width:100%;height:auto;background:radial-gradient(circle at 50% 45%,#1b2140,#10141f 72%)}
+.g3 text{font-family:var(--f-text)}
+.guide-copy{padding:16px 18px 20px}
+.guide h3,.find-it h3{margin:0;font-family:var(--f-display);font-weight:700;color:#f5f8ff;line-height:1.15}
+.guide h3{font-size:19px}
+.guide h3 span,.find-it h3 span{color:#6ef0ff;margin-right:.25em}
+.guide p{margin:8px 0 0;color:#a3b0c7;font-size:15px;line-height:1.5}
+html.motion .g3-float{animation:g3-float 5s ease-in-out infinite}
+html.motion .g3-late{animation-delay:-1.6s}
+html.motion .g3-tap{animation:g3-tap 2.6s var(--ease-io) infinite}
+html.motion .g3-hand{animation:q-spin 9s linear infinite}
+@keyframes g3-float{50%{translate:0 -5px}}
+@keyframes g3-tap{0%,55%,100%{translate:9px 9px}70%,82%{translate:0 0}}
+.submit-note{margin:14px 0 0;color:#a3b0c7;font-size:15px;line-height:1.5}
+.submit-note:empty{display:none}
+.find-it{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(24px,4vw,56px);align-items:center;margin-top:clamp(48px,6vw,80px)}
+.find-it h3{font-size:clamp(26px,3vw,40px)}
+.find-it p{margin:14px 0 24px;color:#c9d4ea;font-size:18px;line-height:1.5}
+.btn.find-btn{--b-bg:var(--ember);--b-fg:var(--ink);--b-fill:var(--pearl)}
+.find-shot{display:block;border:1px solid #2a3344;border-radius:14px;overflow:hidden;background:#1c2433}
+.find-bar{display:block;margin:8px auto;width:min(60%,260px);padding:4px 10px;border-radius:6px;background:#10141f;color:#a3b0c7;font-size:12px;line-height:1.4;text-align:center}
+.find-shot img{display:block;width:100%;height:auto}
+@media (max-width:1000px){.guide{grid-template-columns:repeat(2,minmax(0,1fr))}.find-it{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){
+  .guide{grid-template-columns:minmax(0,1fr);gap:10px}
+  .guide-step{flex-direction:row;align-items:center}
+  .g3{width:42%;flex:none;align-self:stretch;object-fit:cover}
+  .guide-copy{padding:14px}
+  .guide h3{font-size:17px}
+  .find-shot img{aspect-ratio:1/1;object-fit:cover;object-position:62% 0}
+}
+@media (max-width:1080px){.site-head{gap:12px}.site-head .menu-btn{margin-left:0}.btn.try-btn{margin-left:auto;padding:.8em 1em;font-size:12px}}
 .url-form{display:grid;grid-template-columns:1fr auto;gap:12px;margin-top:28px}
 .url-form label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .keep-share{grid-column:1 / -1;display:grid;gap:8px}
@@ -110,11 +141,6 @@ html.motion .intake-wave span{animation:desk-bar 1.05s ease-in-out infinite}
 .submit-url[data-queue="live"] .url-table td{background:#10141f;color:#f5f8ff;border-color:#1c2433}
 @media (max-width:700px){.url-table,.url-table thead,.url-table tbody,.url-table tr,.url-table th,.url-table td{display:block}.url-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.url-table td{border-top:0}.url-table tr{border:1px solid #2a3344;border-radius:12px;overflow:hidden;margin-bottom:8px}.url-table td:first-child{font-size:14px;padding-bottom:0}.url-table td:first-child::before{content:"URL";display:block;margin-bottom:4px;color:#5a6478;font-family:var(--f-display);font-size:11px;font-weight:700;letter-spacing:.08em}.url-table td:last-child::before{content:"Title";display:block;margin-bottom:4px;color:#5a6478;font-family:var(--f-display);font-size:11px;font-weight:700;letter-spacing:.08em}}
 .url-how{margin:0 0 14px;color:#a3b0c7;font-size:15px}
-.url-masters{margin:36px 0 0;padding:32px 32px 36px;border:1px solid #2a3344;border-radius:20px;background:#12151c}
-.url-masters .desk-kicker{margin:0 0 10px}
-.url-masters h3{margin:0 0 12px;font-family:var(--f-display);font-size:clamp(28px,4vw,44px);font-weight:700;letter-spacing:-.04em;line-height:1.05;color:#f5f8ff}
-.url-masters p{margin:0 0 18px;max-width:42rem;color:#c9d4ea;font-size:18px;line-height:1.5}
-.url-masters .link{font-size:20px}
 .url-empty{margin:0;color:#a3b0c7}
 @media (max-width:700px){.url-form{grid-template-columns:1fr}#url-submit{width:100%}}
 .intake-wave span:nth-child(2){animation-delay:.08s}.intake-wave span:nth-child(3){animation-delay:.16s}.intake-wave span:nth-child(4){animation-delay:.04s}.intake-wave span:nth-child(5){animation-delay:.2s}.intake-wave span:nth-child(6){animation-delay:.12s}.intake-wave span:nth-child(7){animation-delay:.24s}.intake-wave span:nth-child(8){animation-delay:.1s}.intake-wave span:nth-child(9){animation-delay:.18s}.intake-wave span:nth-child(10){animation-delay:.02s}.intake-wave span:nth-child(11){animation-delay:.22s}.intake-wave span:nth-child(12){animation-delay:.14s}
@@ -192,10 +218,7 @@ html.motion .house-layer{opacity:0}
 <body>
 <header class="site-head" id="site-head" data-tone="dark" data-queue="down">
   <a class="brand" href="#hero">ZeroShot</a>
-  <p class="live-pill" id="helper" aria-live="polite">
-    <span class="live-bulb" aria-hidden="true"></span>
-    <span id="helper-state">Status off</span>
-  </p>
+  <p class="status-dot" id="helper"><i aria-hidden="true"></i><span id="helper-state">Status off</span></p>
   <nav class="nav" id="site-nav" aria-label="Main">
     <a href="#line">The line</a>
     <a href="#files">Analysis</a>
@@ -203,8 +226,9 @@ html.motion .house-layer{opacity:0}
     <a href="#offer">Your show</a>
     <a href="#about">About</a>
     <a href="/queue.html">Queue</a>
-    <a class="btn" href="https://podcasts.apple.com/us/podcast/zero-shot-podcast-demo/id6825438136">Listen</a>
+    <a class="btn btn--ghost" href="https://podcasts.apple.com/us/podcast/zero-shot-podcast-demo/id6825438136">Listen</a>
   </nav>
+  <a class="btn try-btn" href="#submit">Try it yourself</a>
   <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu"><span></span></button>
 </header>
 
@@ -236,16 +260,27 @@ html.motion .house-layer{opacity:0}
 
   <section id="submit" class="submit-url" data-tone="dark" data-queue="down" aria-labelledby="submit-title">
     <div class="wrap">
-      <p class="desk-kicker">Queue</p>
-      <div class="submit-head">
-        <h2 class="h2" id="submit-title">Try it out yourself</h2>
-        <p class="live-pill" id="section-status">
-          <span class="live-bulb" aria-hidden="true"></span>
-          <span id="section-state">Status off</span>
-        </p>
-      </div>
-      <p class="lede">Add a YouTube URL and magically turn the audio from it into a mastered podcast episode. It works best on interview or topic explainer videos.</p>
-      <p class="lede" id="submit-note">Status is off. No new items will be accepted.</p>
+      <h2 class="h2" id="submit-title">Try it yourself</h2>
+      <p class="lede">Give us a YouTube video and we turn its audio into a mastered podcast episode. It works best on interviews and topic explainers.</p>
+      <p class="free-note"><b>It’s free.</b> Your episode shows up on our podcast within 24 hours.</p>
+      <ol class="guide" role="list">
+        <li class="guide-step">
+          <svg class="g3" viewBox="0 0 300 240" aria-hidden="true" focusable="false"><polygon points="74.0,226.0 263.0,169.3 188.6,126.1 -0.4,182.8" fill="#1c2433" fill-opacity=".55" stroke="#5a6478" stroke-opacity=".6"/><polyline points="101.0,217.9 26.6,174.7" stroke="#5a6478" stroke-opacity=".35"/><polyline points="128.0,209.8 53.6,166.6" stroke="#5a6478" stroke-opacity=".35"/><polyline points="155.0,201.7 80.6,158.5" stroke="#5a6478" stroke-opacity=".35"/><polyline points="182.0,193.6 107.6,150.4" stroke="#5a6478" stroke-opacity=".35"/><polyline points="209.0,185.5 134.6,142.3" stroke="#5a6478" stroke-opacity=".35"/><polyline points="236.0,177.4 161.6,134.2" stroke="#5a6478" stroke-opacity=".35"/><polyline points="55.4,215.2 244.4,158.5" stroke="#5a6478" stroke-opacity=".35"/><polyline points="36.8,204.4 225.8,147.7" stroke="#5a6478" stroke-opacity=".35"/><polyline points="18.2,193.6 207.2,136.9" stroke="#5a6478" stroke-opacity=".35"/><g class="g3-float"><rect transform="matrix(0.9 -0.27 0 1 59.6 90.8)" width="180" height="128" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 60.8 91.5)" width="180" height="128" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 62.1 92.2)" width="180" height="128" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 63.3 93.0)" width="180" height="128" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 64.6 93.7)" width="180" height="128" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 65.8 94.4)" width="180" height="128" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 67.0 95.1)" width="180" height="128" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 68.3 95.8)" width="180" height="128" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 69.5 96.6)" width="180" height="128" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 70.8 97.3)" width="180" height="128" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><g transform="matrix(0.9 -0.27 0 1 72 98)"><rect width="180" height="128" rx="10" fill="#1c2433" stroke="#c9d4ea" stroke-width="1.5"/><rect x="8" y="8" width="164" height="78" rx="6" fill="#10141f"/><path d="M8 74l34-26 24 17 34-31 72 44v2a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6z" fill="#9b8cff" fill-opacity=".38"/><circle cx="140" cy="28" r="9" fill="#9b8cff" fill-opacity=".7"/><circle cx="90" cy="47" r="19" fill="#6ef0ff"/><path d="M84 37.500l16 9.5-16 9.500z" fill="#070910"/><rect x="8" y="94" width="164" height="4" rx="2.0" fill="#5a6478"/><rect x="8" y="94" width="70" height="4" rx="2.0" fill="#6ef0ff"/><circle cx="78" cy="96" r="4.5" fill="#f5f8ff"/><rect x="8" y="106" width="96" height="5" rx="2.5" fill="#c9d4ea"/><rect x="8" y="116" width="58" height="4" rx="2.0" fill="#5a6478"/></g></g></svg>
+          <div class="guide-copy"><h3><span>1</span> Find a video</h3><p>Pick any interview or explainer on YouTube.</p></div>
+        </li>
+        <li class="guide-step">
+          <svg class="g3" viewBox="0 0 300 240" aria-hidden="true" focusable="false"><polygon points="74.0,226.0 263.0,169.3 188.6,126.1 -0.4,182.8" fill="#1c2433" fill-opacity=".55" stroke="#5a6478" stroke-opacity=".6"/><polyline points="101.0,217.9 26.6,174.7" stroke="#5a6478" stroke-opacity=".35"/><polyline points="128.0,209.8 53.6,166.6" stroke="#5a6478" stroke-opacity=".35"/><polyline points="155.0,201.7 80.6,158.5" stroke="#5a6478" stroke-opacity=".35"/><polyline points="182.0,193.6 107.6,150.4" stroke="#5a6478" stroke-opacity=".35"/><polyline points="209.0,185.5 134.6,142.3" stroke="#5a6478" stroke-opacity=".35"/><polyline points="236.0,177.4 161.6,134.2" stroke="#5a6478" stroke-opacity=".35"/><polyline points="55.4,215.2 244.4,158.5" stroke="#5a6478" stroke-opacity=".35"/><polyline points="36.8,204.4 225.8,147.7" stroke="#5a6478" stroke-opacity=".35"/><polyline points="18.2,193.6 207.2,136.9" stroke="#5a6478" stroke-opacity=".35"/><g class="g3-float"><rect transform="matrix(0.9 -0.27 0 1 59.6 90.8)" width="180" height="126" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 60.8 91.5)" width="180" height="126" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 62.1 92.2)" width="180" height="126" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 63.3 93.0)" width="180" height="126" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 64.6 93.7)" width="180" height="126" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 65.8 94.4)" width="180" height="126" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 67.0 95.1)" width="180" height="126" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 68.3 95.8)" width="180" height="126" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 69.5 96.6)" width="180" height="126" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 70.8 97.3)" width="180" height="126" rx="10" fill="#3a4560" stroke="#3a4560" stroke-width="1.5"/><g transform="matrix(0.9 -0.27 0 1 72 98)"><rect width="180" height="126" rx="10" fill="#1c2433" stroke="#c9d4ea" stroke-width="1.5"/><path d="M0 26V10A10 10 0 0 1 10 0h160a10 10 0 0 1 10 10v16z" fill="#10141f"/><rect x="8" y="7" width="164" height="13" rx="6.5" fill="#070910" stroke="#6ef0ff" stroke-width="1.5"/><text x="15" y="16.6" font-size="8.5" fill="#6ef0ff">youtube.com/watch?v=…</text><rect x="8" y="34" width="104" height="60" rx="5" fill="#10141f"/><path d="M53 54l17 10-17 10z" fill="#5a6478"/><rect x="120" y="34" width="22" height="16" rx="3" fill="#10141f"/><rect x="146" y="38" width="26" height="4" rx="2.0" fill="#5a6478"/><rect x="146" y="45" width="16" height="3" rx="1.5" fill="#5a6478"/><rect x="120" y="55" width="22" height="16" rx="3" fill="#10141f"/><rect x="146" y="59" width="26" height="4" rx="2.0" fill="#5a6478"/><rect x="146" y="66" width="16" height="3" rx="1.5" fill="#5a6478"/><rect x="120" y="76" width="22" height="16" rx="3" fill="#10141f"/><rect x="146" y="80" width="26" height="4" rx="2.0" fill="#5a6478"/><rect x="146" y="87" width="16" height="3" rx="1.5" fill="#5a6478"/><rect x="8" y="102" width="88" height="5" rx="2.5" fill="#5a6478"/><rect x="8" y="112" width="54" height="4" rx="2.0" fill="#5a6478"/></g></g><g class="g3-float g3-late"><rect transform="matrix(0.9 -0.27 0 1 142.6 165.7)" width="80" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 143.8 166.4)" width="80" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 145.0 167.1)" width="80" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 146.3 167.8)" width="80" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 147.5 168.6)" width="80" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 148.8 169.3)" width="80" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><g transform="matrix(0.9 -0.27 0 1 150 170)"><rect width="80" height="34" rx="9" fill="#6ef0ff" stroke="#f5f8ff" stroke-width="1.5"/><g fill="none" stroke="#070910" stroke-width="2.2"><rect x="11" y="13" width="11" height="13" rx="2"/><path d="M15 9h9a2 2 0 0 1 2 2v11"/></g><text x="34" y="22.5" font-size="14" fill="#070910" font-weight="700">Copy</text></g></g><path class="g3-tap" d="M207 178l0 25 6.5-5.5 4.5 9.5 5-2.4-4.5-9.3 8.5-.8z" fill="#f5f8ff" stroke="#070910" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          <div class="guide-copy"><h3><span>2</span> Copy its URL</h3><p>Copy the link from the address bar or the Share button.</p></div>
+        </li>
+        <li class="guide-step">
+          <svg class="g3" viewBox="0 0 300 240" aria-hidden="true" focusable="false"><polygon points="74.0,226.0 263.0,169.3 188.6,126.1 -0.4,182.8" fill="#1c2433" fill-opacity=".55" stroke="#5a6478" stroke-opacity=".6"/><polyline points="101.0,217.9 26.6,174.7" stroke="#5a6478" stroke-opacity=".35"/><polyline points="128.0,209.8 53.6,166.6" stroke="#5a6478" stroke-opacity=".35"/><polyline points="155.0,201.7 80.6,158.5" stroke="#5a6478" stroke-opacity=".35"/><polyline points="182.0,193.6 107.6,150.4" stroke="#5a6478" stroke-opacity=".35"/><polyline points="209.0,185.5 134.6,142.3" stroke="#5a6478" stroke-opacity=".35"/><polyline points="236.0,177.4 161.6,134.2" stroke="#5a6478" stroke-opacity=".35"/><polyline points="55.4,215.2 244.4,158.5" stroke="#5a6478" stroke-opacity=".35"/><polyline points="36.8,204.4 225.8,147.7" stroke="#5a6478" stroke-opacity=".35"/><polyline points="18.2,193.6 207.2,136.9" stroke="#5a6478" stroke-opacity=".35"/><g class="g3-float"><rect transform="matrix(0.9 -0.27 0 1 59.6 96.8)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 60.8 97.5)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 62.1 98.2)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 63.3 99.0)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 64.6 99.7)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 65.8 100.4)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 67.0 101.1)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 68.3 101.8)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 69.5 102.6)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 70.8 103.3)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><g transform="matrix(0.9 -0.27 0 1 72 104)"><rect width="180" height="118" rx="10" fill="#10141f" stroke="#9b8cff" stroke-width="1.5"/><text x="12" y="20" font-size="10" fill="#f5f8ff" font-weight="700" letter-spacing=".6">TRY IT YOURSELF</text><rect x="12" y="32" width="156" height="4" rx="2.0" fill="#5a6478"/><rect x="12" y="32" width="101" height="4" rx="2.0" fill="#6ef0ff"/><circle cx="113" cy="34" r="6" fill="#6ef0ff"/><rect x="12" y="48" width="156" height="24" rx="7" fill="#070910" stroke="#c9d4ea"/><text x="20" y="63" font-size="9" fill="#6ef0ff">youtube.com/watch?v=…</text><rect x="12" y="82" width="82" height="24" rx="12" fill="#6ef0ff"/><text x="53" y="97.5" font-size="8.5" fill="#070910" text-anchor="middle" font-weight="700">ADD TO QUEUE</text></g></g><path class="g3-tap" d="M141 186l0 25 6.5-5.5 4.5 9.5 5-2.4-4.5-9.3 8.5-.8z" fill="#f5f8ff" stroke="#070910" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          <div class="guide-copy"><h3><span>3</span> Paste it below</h3><p>Put the link in the box on this page and press Add to queue.</p></div>
+        </li>
+        <li class="guide-step">
+          <svg class="g3" viewBox="0 0 300 240" aria-hidden="true" focusable="false"><polygon points="74.0,226.0 263.0,169.3 188.6,126.1 -0.4,182.8" fill="#1c2433" fill-opacity=".55" stroke="#5a6478" stroke-opacity=".6"/><polyline points="101.0,217.9 26.6,174.7" stroke="#5a6478" stroke-opacity=".35"/><polyline points="128.0,209.8 53.6,166.6" stroke="#5a6478" stroke-opacity=".35"/><polyline points="155.0,201.7 80.6,158.5" stroke="#5a6478" stroke-opacity=".35"/><polyline points="182.0,193.6 107.6,150.4" stroke="#5a6478" stroke-opacity=".35"/><polyline points="209.0,185.5 134.6,142.3" stroke="#5a6478" stroke-opacity=".35"/><polyline points="236.0,177.4 161.6,134.2" stroke="#5a6478" stroke-opacity=".35"/><polyline points="55.4,215.2 244.4,158.5" stroke="#5a6478" stroke-opacity=".35"/><polyline points="36.8,204.4 225.8,147.7" stroke="#5a6478" stroke-opacity=".35"/><polyline points="18.2,193.6 207.2,136.9" stroke="#5a6478" stroke-opacity=".35"/><g class="g3-float"><circle transform="matrix(0.9 -0.27 0 1 125.1 99.4)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 126.4 100.1)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 127.6 100.8)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 128.8 101.5)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 130.1 102.2)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 131.3 103.0)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 132.6 103.7)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 133.8 104.4)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 135.0 105.1)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 136.3 105.8)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 137.5 106.6)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 138.8 107.3)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><g transform="matrix(0.9 -0.27 0 1 140 108)"><circle r="60" fill="#1c2433" stroke="#c9d4ea" stroke-width="1.5"/><circle r="47" fill="#070910"/><circle r="47" fill="none" stroke="#6ef0ff" stroke-width="5" stroke-dasharray="221 75" stroke-linecap="round" transform="rotate(-90)"/><line y1="-38" y2="-29" stroke="#c9d4ea" stroke-width="2" transform="rotate(0)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(30)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(60)"/><line y1="-38" y2="-29" stroke="#c9d4ea" stroke-width="2" transform="rotate(90)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(120)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(150)"/><line y1="-38" y2="-29" stroke="#c9d4ea" stroke-width="2" transform="rotate(180)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(210)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(240)"/><line y1="-38" y2="-29" stroke="#c9d4ea" stroke-width="2" transform="rotate(270)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(300)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(330)"/><line class="g3-hour" y2="-18" stroke="#f5f8ff" stroke-width="4.5" stroke-linecap="round" transform="rotate(-60)"/><line class="g3-hand" y2="-28" stroke="#6ef0ff" stroke-width="3" stroke-linecap="round"/><circle r="4" fill="#f5f8ff"/></g></g><g class="g3-float g3-late"><rect transform="matrix(0.9 -0.27 0 1 142.6 179.7)" width="82" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 143.8 180.4)" width="82" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 145.0 181.1)" width="82" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 146.3 181.8)" width="82" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 147.5 182.6)" width="82" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 148.8 183.3)" width="82" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><g transform="matrix(0.9 -0.27 0 1 150 184)"><rect width="82" height="34" rx="9" fill="#6ef0ff" stroke="#f5f8ff" stroke-width="1.5"/><text x="41" y="23" font-size="15" fill="#070910" text-anchor="middle" font-weight="700">24 hours</text></g></g></svg>
+          <div class="guide-copy"><h3><span>4</span> Give it a day</h3><p>Some episodes take a few hours. Allow up to 24.</p></div>
+        </li>
+      </ol>
       <form class="url-form" id="url-form">
         <div class="keep-share">
           <label for="keep-fraction">Share of the source to keep <span id="keep-fraction-value">65%</span></label>
@@ -255,6 +290,18 @@ html.motion .house-layer{opacity:0}
         <input id="youtube-url" type="url" inputmode="url" autocomplete="off" disabled placeholder="https://www.youtube.com/watch?v=">
         <button id="url-submit" type="submit" disabled>Add to queue</button>
       </form>
+      <p class="submit-note" id="submit-note" aria-live="polite"></p>
+      <section class="find-it" aria-labelledby="find-title">
+        <div class="find-copy">
+          <h3 id="find-title"><span>5</span> Find it on the podcast</h3>
+          <p>Come back within 24 hours and open the Zero Shot Podcast on Apple Podcasts. Your video will be there as an episode, listed with the others. The newest are at the top.</p>
+          <a class="btn find-btn" href="https://podcasts.apple.com/us/podcast/zero-shot-podcast-demo/id6825438136">Open the podcast <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 7h11M8 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>
+        </div>
+        <a class="find-shot" href="https://podcasts.apple.com/us/podcast/zero-shot-podcast-demo/id6825438136" tabindex="-1" aria-hidden="true">
+          <span class="find-bar">podcasts.apple.com</span>
+          <img src="podcast.jpg" alt="" width="1800" height="1263" loading="lazy">
+        </a>
+      </section>
       <div class="url-board" id="url-board">
         <p class="desk-kicker">The queue</p>
         <p class="url-how">Each row is one accepted video. The first column is the URL that was submitted. The second column is the video title, filled in after lookup, with the keep share beside it.</p>
@@ -267,12 +314,6 @@ html.motion .house-layer{opacity:0}
           <tbody id="url-queue"></tbody>
         </table>
       </div>
-      <section class="url-masters" aria-label="Zero Shot Podcast">
-        <p class="desk-kicker">Apple Podcasts</p>
-        <h3>Zero Shot Podcast</h3>
-        <p>When a podcast episode is created, it automatically uploads to this Apple Podcast. It generally takes a few hours for an episode to be processed and uploaded.</p>
-        <a class="link" href="https://podcasts.apple.com/us/podcast/zero-shot-podcast-demo/id6825438136">Listen on Apple Podcasts <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 7h11M8 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>
-      </section>
     </div>
   </section>
 
@@ -555,7 +596,6 @@ html.motion .house-layer{opacity:0}
   var head = document.getElementById("site-head");
   var state = document.getElementById("helper-state");
   var section = document.getElementById("submit");
-  var sectionState = document.getElementById("section-state");
   var note = document.getElementById("submit-note");
   var empty = document.getElementById("url-empty");
   var field = document.getElementById("youtube-url");
@@ -567,8 +607,8 @@ html.motion .house-layer{opacity:0}
   var list = document.getElementById("url-queue");
   var pending = [];
   var serverQueue = [];
-  var liveCopy = "Status is on. New entries will be accepted.";
-  var downCopy = "Status is off. No new items will be accepted.";
+  var lastMode = "";
+  var downCopy = "We’re not taking new videos right now. Please check back soon.";
   function ageSeconds(iso) {
     var t = Date.parse(iso);
     if (!t) return Infinity;
@@ -675,9 +715,8 @@ html.motion .house-layer{opacity:0}
     head.dataset.queue = mode;
     section.dataset.queue = mode;
     state.textContent = on ? "Status on" : "Status off";
-    sectionState.textContent = state.textContent;
-    head.setAttribute("aria-label", on ? liveCopy : downCopy);
-    note.textContent = on ? liveCopy : downCopy;
+    if (mode !== lastMode) note.textContent = on ? "" : downCopy;
+    lastMode = mode;
     field.disabled = !on;
     if (slider) slider.disabled = !on;
     button.disabled = !on;
@@ -765,7 +804,7 @@ html.motion .house-layer{opacity:0}
           field.value = "";
           if (pending.indexOf(url) === -1 && serverQueue.map(queueUrl).indexOf(url) === -1) pending.unshift(url);
           renderQueue();
-          note.textContent = "Added to the queue. The title fills in on this list once it is looked up.";
+          note.textContent = "Added. Look for it on the podcast within 24 hours.";
         });
       });
     }).catch(function () {

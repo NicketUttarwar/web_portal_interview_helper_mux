@@ -365,6 +365,9 @@ def test_site_page_upload_includes_the_title_column(tmp_path):
     body = publisher._client.objects["index.html"]
     assert b"Lookup unsuccessful" in body
     assert b"data.entries" in body
+    for name in ("hero.jpg", "podcast.jpg"):
+        assert name.encode() in body
+        assert publisher._client.objects[name] == (REPO_ROOT / "site" / name).read_bytes()
     assert publisher.publish_site_page() is None
     assert list(publisher._client.objects).count("index.html") == 1 or body == publisher._client.objects["index.html"]
 
