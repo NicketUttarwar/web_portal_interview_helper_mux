@@ -78,8 +78,8 @@ html.motion .intake-wave span{animation:desk-bar 1.05s ease-in-out infinite}
 .corner svg{display:block;width:100%;height:auto}
 .corner-lit{opacity:0;transition:opacity .9s var(--ease)}
 .site-head[data-queue="live"] .corner-lit{opacity:1}
-html.motion .site-head[data-queue="live"] .corner-halo,html.motion .corner-core{animation:corner-breathe 4.5s ease-in-out infinite}
-@keyframes corner-breathe{50%{opacity:.45}}
+html.motion .site-head[data-queue="live"] .corner-lit{animation:corner-pulse 5s ease-in-out infinite}
+@keyframes corner-pulse{0%,14%,100%{opacity:1}54%,64%{opacity:.06}}
 .site-head{padding-right:max(calc(var(--pad) + 40px),98px)}
 @media (max-width:1080px){.corner{width:130px;z-index:0}.site-head{padding-right:58px}}
 @media (max-width:480px){.corner{width:104px}.site-head{gap:8px;padding-right:42px}.site-head .brand{letter-spacing:.16em;margin-right:0}.site-head .menu-btn{width:40px}}
@@ -637,7 +637,7 @@ html.motion .house-layer{opacity:0}
   var pending = [];
   var serverQueue = [];
   var lightNote = document.getElementById("light-note");
-  var liveCopy = "The light in the top right corner is glowing, so we’re taking new videos.";
+  var liveCopy = "The light in the top right corner is pulsing, so we’re taking new videos.";
   var downCopy = "The light in the top right corner is dark, so new videos are paused. Check back when it glows.";
   function ageSeconds(iso) {
     var t = Date.parse(iso);
