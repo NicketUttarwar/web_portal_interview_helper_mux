@@ -11,11 +11,10 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
-from portal.queue_file import append_history, append_queue, read_entries, youtube_url
+from portal.queue_file import append_history, append_queue, entry_key, entry_videos, read_entries
 from portal.store import enqueue
 
 from portal.config import MAX_PAYLOAD_CHARS, Settings, read_secrets, read_tf_assignment
-from portal.models import Job
 
 # Pictures the homepage loads by a relative path.
 SITE_IMAGES = ("hero.jpg", "podcast.jpg")
@@ -42,10 +41,11 @@ _PAGE = """<!DOCTYPE html>
   a {{ color: #6ef0ff; }}
   h1 {{ font-size: 2.4rem; letter-spacing: -0.04em; margin: 24px 0 8px; }}
   p {{ color: #a3b0c7; }}
-  table {{ width: 100%; border-collapse: collapse; margin-top: 28px; }}
-  th, td {{ text-align: left; padding: 12px 8px; border-bottom: 1px solid #1c2433; vertical-align: top; }}
-  th {{ color: #5a6478; font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; }}
-  .status {{ text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.78rem; }}
+  .queue {{ list-style: none; margin: 28px 0 0; padding: 0; }}
+  .queue > li {{ padding: 16px 0; border-bottom: 1px solid #1c2433; overflow-wrap: anywhere; }}
+  .queue ol {{ margin: 0; padding-left: 1.6em; }}
+  .queue ol li + li {{ margin-top: 10px; }}
+  .queue .share {{ margin: 8px 0 0; }}
 </style>
 </head>
 <body>
@@ -60,33 +60,48 @@ _PAGE = """<!DOCTYPE html>
 """
 
 
-def render_queue_html(jobs: list[Job], *, published_at: datetime | None = None) -> str:
+def public_entries(settings: Settings, keep_fraction: float) -> list[dict[str, object]]:
+    """The queue as both pages show it, newest first."""
+    entries: list[dict[str, object]] = []
+    for url, title, lookup, fraction in reversed(read_entries(settings.queue_text_file)):
+        videos = entry_videos(url, title, lookup)
+        entries.append(
+            {
+                # A page opened before groups existed reads these single fields.
+                "url": videos[0]["url"],
+                "title": " | ".join(v["title"] for v in videos if v["title"]),
+                "lookup": videos[0]["lookup"],
+                "ideal_fraction_of_source": keep_fraction if fraction is None else fraction,
+                "videos": videos,
+            }
+        )
+    return entries
+
+
+def render_queue_html(
+    entries: list[dict[str, object]], *, published_at: datetime | None = None
+) -> str:
     moment = published_at or datetime.now(timezone.utc)
     stamp = moment.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-    ordered = sorted(jobs, key=lambda job: job.created_at, reverse=True)
-    if not ordered:
-        table = "<p>No jobs yet.</p>"
+    if not entries:
+        table = "<p>No videos yet.</p>"
     else:
-        rows = "\n".join(_row(job) for job in ordered)
-        table = (
-            "<table><thead><tr>"
-            "<th>Job</th><th>Kind</th><th>Status</th><th>Updated</th><th>Detail</th>"
-            f"</tr></thead><tbody>\n{rows}\n</tbody></table>"
-        )
+        table = '<ul class="queue">\n' + "\n".join(_entry(item) for item in entries) + "\n</ul>"
     return _PAGE.format(published=html.escape(stamp), table=table)
 
 
-def _row(job: Job) -> str:
-    updated = job.updated_at.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    cells = (
-        html.escape(job.id),
-        html.escape(job.kind),
-        html.escape(job.status.value),
-        html.escape(updated),
-        html.escape(job.detail),
-    )
-    body = "".join(f"<td>{cell}</td>" for cell in cells)
-    return f"<tr>{body}</tr>"
+def _entry(item: dict[str, object]) -> str:
+    videos = item["videos"]
+    share = f"{round(float(item['ideal_fraction_of_source']) * 100)}%"
+    lines = []
+    for video in videos:
+        title = video["title"] or ("Lookup unsuccessful" if video["lookup"] == "failed" else "Looking up title…")
+        link = html.escape(video["url"], quote=True)
+        lines.append(f'{html.escape(title)}<br><a href="{link}">{link}</a>')
+    if len(lines) == 1:
+        return f'<li>{lines[0]}<p class="share">Target: {share}</p></li>'
+    rows = "".join(f"<li>{line}</li>" for line in lines)
+    return f'<li><ol>{rows}</ol><p class="share">Target: {share} of the combined length</p></li>'
 
 
 class QueuePublisher:
@@ -97,14 +112,15 @@ class QueuePublisher:
         self._client = client
         self.keep_fraction = keep_fraction
         self._last_body: str | None = None
-        self._last_jobs_signature: tuple[tuple[object, ...], ...] | None = None
+        self._last_entries: list[dict[str, object]] | None = None
         self._last_live: bool | None = None
         self._last_error: str | None = None
         self._site_digest: str | None = None
         self._image_digests: dict[str, str] = {}
 
-    def publish(self, jobs: list[Job]) -> str | None:
-        body = render_queue_html(jobs)
+    def publish(self) -> str | None:
+        entries = public_entries(self.settings, self.keep_fraction)
+        body = render_queue_html(entries)
         if body == self._last_body:
             return None
         try:
@@ -117,14 +133,10 @@ class QueuePublisher:
             return self._note_error(exc, "Queue upload failed")
         self._last_body = body
         self._last_error = None
-        signature = tuple(
-            (job.id, job.kind, job.status, job.updated_at, job.detail)
-            for job in sorted(jobs, key=lambda item: item.created_at, reverse=True)
-        )
-        if signature != self._last_jobs_signature:
-            self._last_jobs_signature = signature
+        if entries != self._last_entries:
+            self._last_entries = entries
             print(
-                f"Published s3 queue page {self.settings.queue_object_key} ({len(jobs)} jobs).",
+                f"Published s3 queue page {self.settings.queue_object_key} ({len(entries)} entries).",
                 flush=True,
             )
         return None
@@ -184,17 +196,7 @@ class QueuePublisher:
             active = False
             self._note_error(exc, "Intake link failed")
         live = bool(active and upload)
-        entries = []
-        for url, title, lookup, fraction in reversed(read_entries(self.settings.queue_text_file)):
-            shown = self.keep_fraction if fraction is None else fraction
-            entries.append(
-                {
-                    "url": url,
-                    "title": title,
-                    "lookup": lookup,
-                    "ideal_fraction_of_source": shown,
-                }
-            )
+        entries = public_entries(self.settings, self.keep_fraction)
         document = {
             "active": live,
             "queue_live": live,
@@ -203,6 +205,7 @@ class QueuePublisher:
             "ttl_seconds": int(self.settings.status_ttl_seconds),
             "run_id": run_id if live else "",
             "ideal_fraction_of_source": self.keep_fraction,
+            "max_videos": self.settings.max_videos,
             "upload": upload,
             "queue": [item["url"] for item in entries],
             "entries": entries,
@@ -265,7 +268,7 @@ class QueuePublisher:
                         else str(last_modified)
                     )
                 received_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-                url = youtube_url(text)
+                url = entry_key(text, max_videos=self.settings.max_videos)
                 if url is None:
                     append_history(
                         self.settings.history_file,
@@ -399,6 +402,9 @@ def _parse_intake_payload(
 ) -> tuple[str, dict[str, str], float]:
     """Support both JSON intake payloads (with web metadata) and plain-text URLs.
 
+    An ordered ``urls`` list is one episode from several videos. It comes back
+    as one text with the links separated by spaces, as the queue stores it.
+
     The keep fraction is clamped to 0.10–1.00. A bad or missing value uses ``fallback``.
     """
     from portal.fraction import clamp_fraction
@@ -409,7 +415,14 @@ def _parse_intake_payload(
             parsed = json.loads(text)
         except json.JSONDecodeError:
             parsed = None
-        if isinstance(parsed, dict) and isinstance(parsed.get("url"), str):
+        listed = parsed.get("urls") if isinstance(parsed, dict) else None
+        if isinstance(listed, list) and listed:
+            text = " ".join(item.strip() if isinstance(item, str) and item.strip() else "?" for item in listed)
+        elif isinstance(parsed, dict) and isinstance(parsed.get("url"), str):
+            text = parsed["url"].strip()
+        else:
+            parsed = None
+        if parsed is not None:
             meta: dict[str, str] = {}
             for field in (
                 "ip",
@@ -424,7 +437,7 @@ def _parse_intake_payload(
                 if isinstance(val, str) and val.strip():
                     meta[field] = val.strip()
             fraction = clamp_fraction(parsed.get("ideal_fraction_of_source"), fallback)
-            return parsed["url"].strip(), meta, fraction
+            return text, meta, fraction
     return text, {}, fallback
 
 

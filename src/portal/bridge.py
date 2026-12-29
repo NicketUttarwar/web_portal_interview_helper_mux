@@ -11,7 +11,7 @@ from portal.config import Settings, load_settings
 from portal.jobs import run_one
 from portal.orchestrate_queue import QueueOrchestrator
 from portal.publish import QueuePublisher
-from portal.store import acquire_bridge_lock, list_visible, load_state
+from portal.store import acquire_bridge_lock, list_visible
 from portal.title_lookup import TitleLookups
 
 
@@ -43,7 +43,7 @@ def serve(settings: Settings | None = None) -> int:
     publisher.discard_uploads()
     publisher.publish_site_page()
     publisher.publish_presence(active=True, run_id=run_id)
-    _publish(publisher, settings)
+    publisher.publish()
     last_publish = time.monotonic()
     last_status = time.monotonic()
     with _Spinner() as spinner:
@@ -57,7 +57,7 @@ def serve(settings: Settings | None = None) -> int:
                 titles.spawn_missing()
                 now = time.monotonic()
                 if changed or now - last_publish >= settings.publish_interval_seconds:
-                    _publish(publisher, settings)
+                    publisher.publish()
                     last_publish = now
                 if titles.poll() or now - last_status >= settings.status_interval_seconds:
                     publisher.publish_presence(active=True, run_id=run_id)
@@ -75,7 +75,7 @@ def serve(settings: Settings | None = None) -> int:
             titles.stop()
             publisher.publish_presence(active=False, run_id=run_id)
             publisher.discard_uploads(run_id)
-            _publish(publisher, settings)
+            publisher.publish()
             lock.close()
     print("Bridge stopped. The website light is off and new text is not accepted.", flush=True)
     return 0
@@ -143,10 +143,6 @@ class _Spinner:
         self._stream.write("\r\x1b[2K")
         self._stream.flush()
         self._visible = False
-
-
-def _publish(publisher: QueuePublisher, settings: Settings) -> None:
-    publisher.publish(load_state(settings).jobs)
 
 
 def format_status(settings: Settings) -> str:

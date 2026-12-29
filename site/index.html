@@ -135,8 +135,23 @@ html.motion .g3-hand{animation:q-spin 9s linear infinite}
 .keep-hint{margin:0 0 6px;max-width:46rem;color:#c9d4ea;font-size:15px;line-height:1.5}
 #keep-fraction{width:100%;accent-color:#6ef0ff}
 #keep-fraction:disabled{opacity:.55}
-#youtube-url{width:100%;min-height:64px;border:1px solid #c9d4ea;border-radius:16px;background:#10141f;color:#f5f8ff;padding:0 18px;font:18px/1.3 "Avenir Next","Segoe UI",sans-serif}
-#youtube-url:disabled{opacity:.55}
+.url-rows{grid-column:1 / -1;display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.url-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center;counter-increment:video}
+.url-rows{counter-reset:video}
+.url-rows.is-group .url-row{grid-template-columns:1.6em minmax(0,1fr) auto}
+.url-rows.is-group .url-row::before{content:counter(video) ".";color:#a3b0c7;font-size:18px}
+.row-tools{display:none;gap:6px}
+.url-rows.is-group .row-tools{display:flex}
+.row-tools button{width:44px;height:44px;border:1px solid #2a3344;border-radius:12px;background:#10141f;color:#d5deee;font-size:18px;line-height:1;cursor:pointer}
+.row-tools button:disabled{opacity:.35;cursor:default}
+.row-note{grid-column:1 / -1;margin:0;color:#ffc857;font-size:15px}
+.url-rows.is-group .row-note{grid-column:2 / -1}
+.row-note:empty{display:none}
+.add-video{justify-self:start;min-height:48px;padding:0 22px;border:1px solid #6ef0ff;border-radius:999px;background:transparent;color:#6ef0ff;font:600 16px/1.2 "Avenir Next","Segoe UI",sans-serif;cursor:pointer}
+.add-video:disabled{border-color:#2a3344;color:#5a6478;cursor:default}
+.add-video[hidden]{display:none}
+.url-row input{width:100%;min-height:64px;border:1px solid #c9d4ea;border-radius:16px;background:#10141f;color:#f5f8ff;padding:0 18px;font:18px/1.3 "Avenir Next","Segoe UI",sans-serif}
+.url-row input:disabled{opacity:.55}
 #url-submit{min-height:64px;padding:0 28px;border:0;border-radius:999px;background:#6ef0ff;color:#070910;font-family:var(--f-display);font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 #url-submit:disabled{background:#1c2433;color:#5a6478;cursor:default}
 .url-board{margin-top:28px;max-height:320px;overflow:auto;overscroll-behavior:contain;padding:16px;border:1px solid #2a3344;border-radius:16px;background:#12151c}
@@ -150,6 +165,14 @@ html.motion .g3-hand{animation:q-spin 9s linear infinite}
 .url-table .url-title.is-pending{color:#a3b0c7}
 .submit-url[data-queue="live"] .url-table td{background:#10141f;color:#f5f8ff;border-color:#1c2433}
 @media (max-width:700px){.url-table,.url-table thead,.url-table tbody,.url-table tr,.url-table th,.url-table td{display:block}.url-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.url-table td{border-top:0}.url-table tr{border:1px solid #2a3344;border-radius:12px;overflow:hidden;margin-bottom:8px}.url-table td:first-child{font-size:14px;padding-bottom:0}.url-table td:first-child::before{content:"URL";display:block;margin-bottom:4px;color:#5a6478;font-family:var(--f-display);font-size:11px;font-weight:700;letter-spacing:.08em}.url-table td:last-child::before{content:"Title";display:block;margin-bottom:4px;color:#5a6478;font-family:var(--f-display);font-size:11px;font-weight:700;letter-spacing:.08em}}
+.url-table .url-group{word-break:normal;overflow-wrap:anywhere}
+.url-group ol{margin:0;padding-left:1.7em;list-style:decimal}
+.url-group li::marker{color:#a3b0c7}
+.url-group li+li{margin-top:10px}
+.url-group .url-title{display:block}
+.url-group a{color:#6ef0ff}
+.url-share{margin:10px 0 0;color:#a3b0c7}
+@media (max-width:700px){.url-form .url-rows.is-group .url-row{grid-template-columns:1.6em minmax(0,1fr)}.url-rows.is-group .row-tools{grid-column:2}.add-video{width:100%}.url-table .url-group{font-size:16px;padding-bottom:12px}.url-table td.url-group::before{content:none}}
 .url-how{margin:0 0 14px;color:#a3b0c7;font-size:15px}
 .url-empty{margin:0;color:#a3b0c7}
 @media (max-width:700px){.url-form{grid-template-columns:1fr}#url-submit{width:100%}}
@@ -315,17 +338,22 @@ html.motion .house-layer{opacity:0}
         <div class="keep-share">
           <label for="keep-fraction">Target share of the original to keep: <span id="keep-fraction-value">65%</span></label>
           <input id="keep-fraction" type="range" min="10" max="100" step="1" value="65" disabled aria-describedby="keep-hint">
-          <p class="keep-hint" id="keep-hint">This is a target for how much of the original video we keep, not the length of the finished episode. The final podcast may run longer than this share.</p>
+          <p class="keep-hint" id="keep-hint">This is a target for how much of the original video we keep, not the length of the finished episode. The final podcast may run longer than this share.<span id="group-hint" hidden> Several videos become one episode, in the order you list them, and the target applies to their combined length.</span></p>
         </div>
-        <label for="youtube-url">YouTube URL</label>
-        <input id="youtube-url" type="url" inputmode="url" autocomplete="off" disabled placeholder="https://www.youtube.com/watch?v=">
+        <ol class="url-rows" id="url-rows">
+          <li class="url-row">
+            <label for="youtube-url">YouTube URL</label>
+            <input id="youtube-url" type="url" inputmode="url" autocomplete="off" disabled placeholder="https://www.youtube.com/watch?v=">
+          </li>
+        </ol>
+        <button class="add-video" id="add-video" type="button" hidden>Add another video</button>
         <button id="url-submit" type="submit" disabled>Add to queue</button>
       </form>
       <p class="submit-note" id="submit-note" aria-live="polite"></p>
       <section class="find-it" aria-labelledby="find-title">
         <div class="find-copy">
           <h3 id="find-title"><span>5</span> Find it on the podcast</h3>
-          <p>Come back within 24 hours and open the Zero Shot Podcast on Apple Podcasts. Your video will be there as an episode, listed with the others. The newest are at the top.</p>
+          <p>Come back within 24 hours and open the Zero Shot Podcast on Apple Podcasts. Your video will be there as an episode, listed with the others. The newest are at the top. An episode made from several videos can take longer than 24 hours.</p>
           <a class="btn find-btn" href="https://podcasts.apple.com/us/podcast/zero-shot-podcast-demo/id6825438136">Open the podcast <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 7h11M8 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>
         </div>
         <a class="find-shot" href="https://podcasts.apple.com/us/podcast/zero-shot-podcast-demo/id6825438136" tabindex="-1" aria-hidden="true">
@@ -335,10 +363,10 @@ html.motion .house-layer{opacity:0}
       </section>
       <div class="url-board" id="url-board">
         <p class="desk-kicker">The queue</p>
-        <p class="url-how">Each row is one accepted video. The first column is the URL that was submitted. The second column is the video title, filled in after lookup, with the keep share beside it.</p>
+        <p class="url-how">Each row is one episode. A single video shows its URL, then its title, filled in after lookup, with the keep share beside it. An episode made from several videos lists each one on its own line, with the target below.</p>
         <p class="url-empty" id="url-empty">No URLs yet.</p>
         <table class="url-table" id="url-table">
-          <caption class="sr">Accepted videos. The first column is the URL. The second column is the video title and the keep share.</caption>
+          <caption class="sr">Accepted episodes. For a single video, the first column is the URL and the second is the title and the keep share. A group lists every video in one cell.</caption>
           <thead>
             <tr><th>URL</th><th>Title</th></tr>
           </thead>
@@ -629,7 +657,10 @@ html.motion .house-layer{opacity:0}
   var section = document.getElementById("submit");
   var note = document.getElementById("submit-note");
   var empty = document.getElementById("url-empty");
-  var field = document.getElementById("youtube-url");
+  var rowList = document.getElementById("url-rows");
+  var addVideo = document.getElementById("add-video");
+  var groupHint = document.getElementById("group-hint");
+  var maxVideos = 1;
   var slider = document.getElementById("keep-fraction");
   var sliderValue = document.getElementById("keep-fraction-value");
   var sliderLocked = false;
@@ -673,13 +704,20 @@ html.motion .house-layer{opacity:0}
     if (item && typeof item === "object") return item.url || "";
     return String(item || "");
   }
-  function queueTitle(item) {
-    if (item && typeof item === "object" && item.title) return String(item.title);
-    return "";
+  function queueVideos(item) {
+    var listed = item && typeof item === "object" && Array.isArray(item.videos) && item.videos.length ? item.videos : [item];
+    return listed.map(function (video) {
+      var full = video && typeof video === "object" ? video : {};
+      return {url: queueUrl(video), title: String(full.title || ""), lookup: String(full.lookup || "")};
+    });
   }
-  function queueLookup(item) {
-    if (item && typeof item === "object" && item.lookup) return String(item.lookup);
-    return "";
+  function queueKey(item) {
+    return queueVideos(item).map(function (video) { return youtubeUrl(video.url) || video.url; }).join(" ");
+  }
+  function videoLabel(video) {
+    if (video.title) return video.title;
+    if (video.lookup === "failed") return "Lookup unsuccessful";
+    return youtubeUrl(video.url) ? "Looking up title…" : "";
   }
   function keepPercent(item) {
     var value = item && typeof item === "object" ? Number(item.ideal_fraction_of_source) : NaN;
@@ -695,10 +733,83 @@ html.motion .house-layer{opacity:0}
     }
     if (sliderValue) sliderValue.textContent = slider.value + "%";
   }
-  function alreadyQueued(url) {
-    var key = youtubeUrl(url);
-    return pending.concat(serverQueue).some(function (item) { return youtubeUrl(queueUrl(item)) === key; });
+  function alreadyQueued(urls) {
+    var key = urls.join(" ");
+    return pending.concat(serverQueue).some(function (item) { return queueKey(item) === key; });
   }
+  function fields() { return Array.prototype.slice.call(rowList.querySelectorAll("input")); }
+  function rowTool(row, name, sign, act) {
+    var tool = document.createElement("button");
+    tool.type = "button";
+    tool.dataset.act = name;
+    tool.textContent = sign;
+    tool.addEventListener("click", function () { act(); arrangeRows(); });
+    row.querySelector(".row-tools").append(tool);
+  }
+  function dressRow(row) {
+    var tools = document.createElement("div");
+    tools.className = "row-tools";
+    var said = document.createElement("p");
+    said.className = "row-note";
+    said.setAttribute("aria-live", "polite");
+    row.append(tools, said);
+    rowTool(row, "Move up", "↑", function () {
+      if (row.previousElementSibling) rowList.insertBefore(row, row.previousElementSibling);
+    });
+    rowTool(row, "Move down", "↓", function () {
+      if (row.nextElementSibling) rowList.insertBefore(row.nextElementSibling, row);
+    });
+    rowTool(row, "Remove", "×", function () {
+      if (rowList.children.length < 2) return;
+      var near = row.nextElementSibling || row.previousElementSibling;
+      row.remove();
+      near.querySelector("input").focus();
+    });
+    row.querySelector("input").addEventListener("input", arrangeRows);
+  }
+  function addRow() {
+    var row = document.createElement("li");
+    row.className = "url-row";
+    var label = document.createElement("label");
+    var input = document.createElement("input");
+    input.id = "youtube-url-" + (addRow.count = (addRow.count || 1) + 1);
+    input.type = "url";
+    input.inputMode = "url";
+    input.autocomplete = "off";
+    input.placeholder = "https://www.youtube.com/watch?v=";
+    label.htmlFor = input.id;
+    row.append(label, input);
+    dressRow(row);
+    rowList.append(row);
+    arrangeRows();
+    input.focus();
+  }
+  function arrangeRows() {
+    var rows = Array.prototype.slice.call(rowList.children);
+    var many = rows.length > 1;
+    var off = button.disabled;
+    var seen = {};
+    rowList.classList.toggle("is-group", many);
+    rows.forEach(function (row, index) {
+      var input = row.querySelector("input");
+      var url = youtubeUrl(input.value.trim());
+      input.disabled = off;
+      row.querySelector("label").textContent = many ? "YouTube URL of video " + (index + 1) : "YouTube URL";
+      row.querySelector(".row-note").textContent = url && seen[url] ? "This is the same video as number " + seen[url] + "." : "";
+      if (url && !seen[url]) seen[url] = index + 1;
+      row.querySelectorAll(".row-tools button").forEach(function (tool) {
+        var act = tool.dataset.act;
+        tool.setAttribute("aria-label", act + (act === "Remove" ? " video " : ": video ") + (index + 1));
+        tool.disabled = off || (act === "Move up" && index === 0) || (act === "Move down" && index === rows.length - 1);
+      });
+    });
+    addVideo.hidden = maxVideos < 2;
+    addVideo.disabled = off || rows.length >= maxVideos;
+    addVideo.textContent = rows.length >= maxVideos ? "Up to " + maxVideos + " videos" : "Add another video";
+    groupHint.hidden = !many;
+  }
+  dressRow(rowList.children[0]);
+  addVideo.addEventListener("click", addRow);
   function isLive(data) {
     if (!data || data.active !== true || data.queue_live !== true || data.accepts_input !== true) return false;
     if (!data.upload || !data.upload.url || !data.upload.fields) return false;
@@ -706,35 +817,55 @@ html.motion .house-layer{opacity:0}
     if (!ttl || ttl < 1) return false;
     return ageSeconds(data.published_at) <= ttl;
   }
+  function groupCell(videos, share) {
+    var cell = document.createElement("td");
+    var lines = document.createElement("ol");
+    cell.colSpan = 2;
+    cell.className = "url-group";
+    videos.forEach(function (video) {
+      var line = document.createElement("li");
+      var title = document.createElement("span");
+      var link = document.createElement("a");
+      title.className = "url-title" + (video.title ? "" : " is-pending");
+      title.textContent = videoLabel(video);
+      link.textContent = video.url;
+      if (youtubeUrl(video.url)) link.href = youtubeUrl(video.url);
+      line.append(title, link);
+      lines.append(line);
+    });
+    cell.append(lines);
+    if (share) {
+      var target = document.createElement("p");
+      target.className = "url-share";
+      target.textContent = "Target: " + share + " of the combined length";
+      cell.append(target);
+    }
+    return cell;
+  }
   function renderQueue() {
     var seen = {};
     var rows = [];
-    var serverUrls = serverQueue.map(queueUrl);
-    pending = pending.filter(function (url) { return serverUrls.indexOf(url) === -1; });
+    var serverKeys = serverQueue.map(queueKey);
+    pending = pending.filter(function (item) { return serverKeys.indexOf(queueKey(item)) === -1; });
     pending.concat(serverQueue).forEach(function (item) {
-      var url = queueUrl(item);
-      if (!url) return;
-      var key = youtubeUrl(url) || url;
-      if (seen[key]) return;
+      var key = queueKey(item);
+      if (!key || seen[key]) return;
       seen[key] = true;
-      var title = queueTitle(item);
-      var failed = queueLookup(item) === "failed";
-      rows.push({
-        url: url,
-        title: title,
-        failed: failed,
-        waiting: !title && !failed && !!youtubeUrl(url),
-        item: item
-      });
+      rows.push(item);
     });
-    list.replaceChildren.apply(list, rows.map(function (row) {
+    list.replaceChildren.apply(list, rows.map(function (entry) {
+      var videos = queueVideos(entry);
+      var share = keepPercent(entry);
       var item = document.createElement("tr");
+      if (videos.length > 1) {
+        item.append(groupCell(videos, share));
+        return item;
+      }
       var urlCell = document.createElement("td");
       var titleCell = document.createElement("td");
-      urlCell.textContent = row.url;
-      titleCell.className = "url-title" + (row.waiting || row.failed ? " is-pending" : "");
-      var share = keepPercent(row.item);
-      var title = row.title || (row.failed ? "Lookup unsuccessful" : (row.waiting ? "Looking up title…" : ""));
+      var title = videoLabel(videos[0]);
+      urlCell.textContent = videos[0].url;
+      titleCell.className = "url-title" + (videos[0].title ? "" : " is-pending");
       titleCell.textContent = share ? (title ? title + " · " + share : share) : title;
       item.append(urlCell, titleCell);
       return item;
@@ -748,9 +879,10 @@ html.motion .house-layer{opacity:0}
     section.dataset.queue = mode;
     state.textContent = on ? "Taking new videos" : "Not taking new videos";
     lightNote.textContent = on ? liveCopy : downCopy;
-    field.disabled = !on;
     if (slider) slider.disabled = !on;
     button.disabled = !on;
+    if (on) maxVideos = Math.max(1, Math.min(5, Number(data.max_videos) || 1));
+    arrangeRows();
     paintSlider(data);
     var incoming = data && Array.isArray(data.entries) ? data.entries : (data && Array.isArray(data.queue) ? data.queue : null);
     if (incoming) serverQueue = incoming.slice();
@@ -773,13 +905,24 @@ html.motion .house-layer{opacity:0}
   setInterval(tick, 4000);
   form.addEventListener("submit", function (event) {
     event.preventDefault();
-    var url = youtubeUrl(field.value.trim());
-    if (!url || button.disabled) {
-      note.textContent = url ? downCopy : "Enter a YouTube URL, such as https://www.youtube.com/watch?v=…";
+    var typed = fields().map(function (input) { return input.value.trim(); }).filter(Boolean);
+    var urls = typed.map(youtubeUrl);
+    var usable = urls.length > 0 && urls.every(Boolean);
+    if (!usable || button.disabled) {
+      note.textContent = usable ? downCopy : (typed.length > 1 ? "Video " + (urls.indexOf("") + 1) + " is not a YouTube URL. " : "") + (usable ? "" : "Enter a YouTube URL, such as https://www.youtube.com/watch?v=…");
       return;
     }
-    if (alreadyQueued(url)) {
-      note.textContent = "That URL is already in the queue.";
+    if (urls.some(function (url, index) { return urls.indexOf(url) !== index; })) {
+      note.textContent = "The same video is listed twice. Remove one of them.";
+      return;
+    }
+    if (urls.length > 1 && !urls.every(function (url) { return /[?&]v=[A-Za-z0-9_-]{11}$/.test(url); })) {
+      note.textContent = "Each link must open one video, such as https://www.youtube.com/watch?v=…";
+      return;
+    }
+    var queuedNote = urls.length > 1 ? "That group is already in the queue." : "That URL is already in the queue.";
+    if (alreadyQueued(urls)) {
+      note.textContent = queuedNote;
       return;
     }
     readStatus().then(function (data) {
@@ -789,9 +932,14 @@ html.motion .house-layer{opacity:0}
       }
       var fresh = Array.isArray(data.entries) ? data.entries : (Array.isArray(data.queue) ? data.queue : null);
       if (fresh) serverQueue = fresh.slice();
-      if (alreadyQueued(url)) {
+      if (urls.length > (Number(data.max_videos) || 1)) {
+        paint(data);
+        note.textContent = "Right now each episode can use one video. Please send one link at a time.";
+        return null;
+      }
+      if (alreadyQueued(urls)) {
         renderQueue();
-        note.textContent = "That URL is already in the queue.";
+        note.textContent = queuedNote;
         return null;
       }
       var body = new FormData();
@@ -818,9 +966,11 @@ html.motion .house-layer{opacity:0}
       return getIp().then(function (ip) {
         var tz = "";
         try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (_e) {}
+        var share = slider ? Number(slider.value) / 100 : 0.65;
         var payload = JSON.stringify({
-          url: url,
-          ideal_fraction_of_source: slider ? Number(slider.value) / 100 : 0.65,
+          url: urls[0],
+          urls: urls,
+          ideal_fraction_of_source: share,
           submitted_at: new Date().toISOString(),
           ip: ip || "",
           timezone: tz,
@@ -832,8 +982,17 @@ html.motion .house-layer{opacity:0}
         body.append("file", new Blob([payload], {type: "application/json; charset=utf-8"}), "url-" + Date.now() + ".txt");
         return fetch(data.upload.url, {method: "POST", body: body}).then(function (response) {
           if (response.status !== 204 && response.status !== 201 && response.status !== 200) throw new Error("refused");
-          field.value = "";
-          if (pending.indexOf(url) === -1 && serverQueue.map(queueUrl).indexOf(url) === -1) pending.unshift(url);
+          fields().forEach(function (input, index) {
+            if (index) input.closest(".url-row").remove();
+            else input.value = "";
+          });
+          arrangeRows();
+          if (!alreadyQueued(urls)) {
+            pending.unshift({
+              videos: urls.map(function (url) { return {url: url}; }),
+              ideal_fraction_of_source: share
+            });
+          }
           renderQueue();
           note.textContent = "Added. Look for it on the podcast within 24 hours.";
         });

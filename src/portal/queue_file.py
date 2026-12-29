@@ -1,8 +1,15 @@
-"""The queue the helper keeps at the repository root."""
+"""The queue the helper keeps at the repository root.
+
+One line is one episode. Most lines hold one video. A line made from several
+videos holds their links in order, separated by single spaces, in the first
+field. Its title field is then a JSON list with one title per video, and its
+lookup field a comma list with one state per video.
+"""
 
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 import re
 import time
@@ -50,6 +57,63 @@ def _video_id(parsed) -> str | None:
     return found if _VIDEO_ID.fullmatch(found) else None
 
 
+def split_urls(url: str) -> list[str]:
+    """Every video link of one queue entry, in order."""
+    return url.split()
+
+
+def is_group(url: str) -> bool:
+    return len(split_urls(url)) > 1
+
+
+def entry_key(text: str, *, max_videos: int = 5) -> str | None:
+    """The canonical queue entry for one link, or for several separated by spaces.
+
+    A repeated video keeps its first place. None when a link is not usable or
+    there are more than ``max_videos`` different videos.
+    """
+    urls: list[str] = []
+    for part in split_urls(text):
+        url = youtube_url(part)
+        if url is None:
+            return None
+        if url not in urls:
+            urls.append(url)
+    if not urls or len(urls) > max(1, max_videos):
+        return None
+    if len(urls) > 1 and not all("watch?v=" in url for url in urls):
+        return None
+    return " ".join(urls)
+
+
+def entry_videos(url: str, title: str, lookup: str) -> list[dict[str, str]]:
+    """One row per video of an entry: its link, its title and its lookup state."""
+    urls = split_urls(url)
+    if len(urls) < 2:
+        return [{"url": url, "title": title, "lookup": lookup}]
+    try:
+        titles = json.loads(title) if title else []
+    except json.JSONDecodeError:
+        titles = []
+    titles = titles if isinstance(titles, list) else []
+    states = lookup.split(",") if lookup else []
+    rows = []
+    for index, link in enumerate(urls):
+        name = titles[index] if index < len(titles) and isinstance(titles[index], str) else ""
+        failed = index < len(states) and states[index] == "failed" and not name
+        rows.append({"url": link, "title": name, "lookup": "failed" if failed else ""})
+    return rows
+
+
+def _group_fields(videos: list[dict[str, str]]) -> tuple[str, str]:
+    titles = [video["title"] for video in videos]
+    states = [video["lookup"] for video in videos]
+    return (
+        json.dumps(titles, ensure_ascii=False) if any(titles) else "",
+        ",".join(states) if any(states) else "",
+    )
+
+
 def parse_queue_line(raw: str) -> tuple[str, str, str, float | None] | None:
     """One queue line is a URL, an optional title, an optional lookup state, and an optional keep fraction.
 
@@ -63,10 +127,14 @@ def parse_queue_line(raw: str) -> tuple[str, str, str, float | None] | None:
     url = parts[0].strip()
     if not url:
         return None
-    title = clean_title(parts[1]) if len(parts) > 1 else ""
+    title = parts[1] if len(parts) > 1 else ""
     lookup = parts[2].strip() if len(parts) > 2 else ""
-    if lookup != "failed":
-        lookup = ""
+    if is_group(url):
+        title, lookup = _group_fields(entry_videos(url, title, lookup))
+    else:
+        title = clean_title(title)
+        if lookup != "failed":
+            lookup = ""
     fraction: float | None = None
     if len(parts) > 3 and parts[3].strip():
         try:
@@ -83,6 +151,9 @@ def clean_title(value: str) -> str:
 def _format_line(url: str, title: str, lookup: str, fraction: float | None = None) -> str:
     from portal.fraction import format_fraction
 
+    if is_group(url):
+        share = "" if fraction is None else format_fraction(fraction)
+        return "\t".join((url, title, lookup, share)).rstrip("\t")
     if fraction is None:
         if lookup == "failed":
             return f"{url}\t\tfailed"
@@ -114,7 +185,7 @@ def read_queue(path: Path) -> list[str]:
 
 
 def _queue_key(url: str) -> str:
-    return youtube_url(url) or url.strip()
+    return " ".join(youtube_url(part) or part for part in split_urls(url))
 
 
 def _lock_path(path: Path) -> Path:
@@ -161,7 +232,7 @@ def _replace_lines(path: Path, lines: list[str]) -> None:
 
 
 def remove_queue(path: Path, url: str) -> str:
-    """Remove one video from the queue.
+    """Remove one entry, a video or a group, from the queue.
 
     Returns ``removed``, ``absent`` when it was not in the file, or ``busy``
     when another writer holds the sidecar lock. A busy result waits for the
@@ -236,6 +307,15 @@ def record_lookup(path: Path, url: str, *, title: str = "", failed: bool = False
         changed = False
         updated: list[str] = []
         for entry_url, entry_title, entry_lookup, entry_fraction in entries:
+            if is_group(entry_url) and stored in _queue_key(entry_url).split():
+                videos = entry_videos(entry_url, entry_title, entry_lookup)
+                for video in videos:
+                    if _queue_key(video["url"]) == stored and (cleaned or not video["title"]):
+                        video.update(title=cleaned, lookup=lookup)
+                fields = _group_fields(videos)
+                changed = changed or fields != (entry_title, entry_lookup)
+                updated.append(_format_line(entry_url, *fields, entry_fraction))
+                continue
             if _queue_key(entry_url) != stored:
                 updated.append(_format_line(entry_url, entry_title, entry_lookup, entry_fraction))
                 continue
