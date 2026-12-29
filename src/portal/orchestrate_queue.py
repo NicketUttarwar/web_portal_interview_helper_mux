@@ -2,14 +2,18 @@
 
 The child is interview_helper_mux's blocking orchestrate command. This module
 polls that child and never waits inside the bridge loop. Exit 0 removes the
-URL. Any other exit while the bridge stays up is one recorded failure, then
-the URL is removed. Stopping the bridge kills the child and leaves the URL.
+entry. After a failure the same run is resumed with --run-id, up to
+``resume_attempts`` times, and the last try may end in a plain episode. A kill
+or a portal restart resumes too, without using up a try. An entry whose videos
+can not be used yet, or that needs more disk space, waits in the queue while
+others go on.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -20,9 +24,16 @@ from pathlib import Path
 from uuid import uuid4
 
 from portal.config import Settings
-from portal.queue_file import read_entries, remove_queue, youtube_url
+from portal.queue_file import read_entries, remove_queue, split_urls, youtube_url
 
 _EXIT_GRACE_SECONDS = 2.0
+# Exit codes of the orchestrate command that keep the entry in the queue.
+_EXIT_NO_ROOM = 74
+_EXIT_TRY_LATER = 75
+_EXIT_REJECTED = 2
+# A kill does not use up a try, but a run that is killed over and over must end.
+_MAX_KILLS = 10
+_RUN_ID = re.compile(rb"exec_\d+_[0-9a-f]+_\d{8}T\d{6}Z")
 _AWS_ENV = {
     "AWS_ACCESS_KEY_ID",
     "AWS_SECRET_ACCESS_KEY",
@@ -73,6 +84,7 @@ class _Settle:
     run_dir: Path
     code: int | None
     reason: str
+    final: bool = False  # a fault that another try can not change
 
 
 def child_env() -> dict[str, str]:
@@ -126,6 +138,7 @@ class QueueOrchestrator:
             self._begin_settle(observed)
             return
         code = self._kill(active)
+        self._remember(active.url, run_id=self._run_id(active.url, active.run_dir))
         self._write_result(
             active.run_dir,
             url=active.url,
@@ -139,39 +152,44 @@ class QueueOrchestrator:
         print(f"Full-auto interrupted: {active.url}", flush=True)
 
     def _start_head(self) -> bool:
+        """Start the first entry that is not waiting for a later try."""
+        now = time.time()
         entries = read_entries(self.settings.queue_text_file)
-        if not entries:
-            return False
-        url, _title, _lookup, fraction = entries[0]
-        canonical = youtube_url(url)
-        if canonical is None:
-            run_dir = self._make_run_dir(url)
-            self._write_request(run_dir, url, argv=[], started_at=_now(), fraction=fraction)
-            _touch(run_dir / "stdout.log")
-            _touch(run_dir / "stderr.log")
-            self._settle = _Settle(url, run_dir, None, "not a YouTube URL")
-            return self._finish_settle()
-        python = self._python()
-        if python is None:
-            self._log_missing()
-            return False
-        return self._spawn(canonical, python, fraction)
+        held = self._drop_old_retries({entry[0] for entry in entries})
+        for url, _title, _lookup, fraction in entries:
+            state = held.get(url) or {}
+            if float(state.get("not_before") or 0) > now:
+                continue
+            if not all(youtube_url(part) for part in split_urls(url)):
+                run_dir = self._make_run_dir(url)
+                self._write_request(run_dir, url, argv=[], started_at=_now(), fraction=fraction)
+                _touch(run_dir / "stdout.log")
+                _touch(run_dir / "stderr.log")
+                self._settle = _Settle(url, run_dir, None, "not a YouTube URL", final=True)
+                return self._finish_settle()
+            python = self._python()
+            if python is None:
+                self._log_missing()
+                return False
+            return self._spawn(url, python, fraction, state)
+        return False
 
-    def _spawn(self, url: str, python: Path, fraction: float | None) -> bool:
+    def _spawn(self, url: str, python: Path, fraction: float | None, state: dict) -> bool:
         run_dir = self._make_run_dir(url)
         exit_file = run_dir / "exit_code.txt"
-        argv = [
-            str(python),
-            "-m",
-            "interview_mux",
-            "orchestrate",
-            "--mode",
-            "full-auto",
-            "--url",
-            url,
-        ]
+        run_id = str(state.get("run_id") or "")
+        if run_id and not (self.settings.product_dir / "ASSETS" / "executions" / run_id).is_dir():
+            run_id = ""
+        argv = [str(python), "-m", "interview_mux", "orchestrate", "--mode", "full-auto"]
+        if run_id:
+            argv += ["--run-id", run_id]
+            if int(state.get("failures") or 0) >= self.settings.resume_attempts:
+                argv.append("--finish-plain")
+        else:
+            for part in split_urls(url):
+                argv += ["--url", youtube_url(part) or part]
         started_at = _now()
-        self._write_request(run_dir, url, argv, started_at, fraction=fraction)
+        self._write_request(run_dir, url, argv, started_at, fraction=fraction, hand_over=not run_id)
         stdout = (run_dir / "stdout.log").open("wb")
         stderr = (run_dir / "stderr.log").open("wb")
         try:
@@ -185,7 +203,7 @@ class QueueOrchestrator:
                 start_new_session=True,
             )
         except OSError as exc:
-            self._settle = _Settle(url, run_dir, None, f"failed to start: {exc}")
+            self._settle = _Settle(url, run_dir, None, f"failed to start: {exc}", final=True)
             return self._finish_settle()
         finally:
             stdout.close()
@@ -194,7 +212,7 @@ class QueueOrchestrator:
         self._active = active
         self._lost_since = None
         self._write_current(active)
-        print(f"Full-auto started: {url}", flush=True)
+        print(f"Full-auto {'resumed ' + run_id if run_id else 'started'}: {url}", flush=True)
         return False
 
     def _begin_settle(self, code: int | None) -> bool:
@@ -209,6 +227,8 @@ class QueueOrchestrator:
         settle = self._settle
         if settle is None:
             return False
+        if settle.code != 0 and not settle.final and self._keep_for_later(settle):
+            return False
         outcome = remove_queue(self.settings.queue_text_file, settle.url)
         if outcome == "busy":
             return False
@@ -220,6 +240,7 @@ class QueueOrchestrator:
             outcome="success" if settle.code == 0 else "failed",
             removed=outcome == "removed",
         )
+        self._forget(settle.url)
         self._settle = None
         self._clear_current()
         self._ready_at = self._clock() + float(self.settings.orchestrate_gap_seconds)
@@ -228,6 +249,94 @@ class QueueOrchestrator:
         else:
             print(f"Full-auto failed: {settle.url} ({settle.reason})", flush=True)
         return True
+
+    def _keep_for_later(self, settle: _Settle) -> bool:
+        """Leave a failed entry queued when another try is due. False ends it."""
+        code = settle.code
+        if code == _EXIT_REJECTED:
+            return False
+        state = self._read_retries().get(settle.url) or {}
+        run_id = self._run_id(settle.url, settle.run_dir)
+        # The forwarding parent reports a killed child as 128 plus the signal.
+        killed = code is None or code < 0 or code in {130, 137, 143}
+        failures, kills, hold = int(state.get("failures") or 0), int(state.get("kills") or 0), 0.0
+        if code == _EXIT_NO_ROOM:
+            hold, what = self.settings.retry_hold_seconds, "waits for disk space"
+        elif killed:
+            kills, what = kills + 1, "was killed and will continue"
+            if kills > _MAX_KILLS:
+                return False
+        else:
+            failures += 1
+            what = f"failed ({settle.reason}), try {failures} of {self.settings.resume_attempts}"
+            # A run that exists is resumed that many times. Without one, only the download failed.
+            if failures > self.settings.resume_attempts - (0 if run_id else 1):
+                return False
+            # A resumed run waits too: a service that is down needs time to come back.
+            hold = failures * self.settings.resume_wait_seconds if run_id else self.settings.retry_hold_seconds
+        self._remember(
+            settle.url, run_id=run_id, failures=failures, kills=kills, not_before=time.time() + hold if hold else 0
+        )
+        self._write_result(
+            settle.run_dir,
+            url=settle.url,
+            code=code,
+            reason=settle.reason,
+            outcome="retry",
+            removed=False,
+        )
+        self._settle = None
+        self._clear_current()
+        self._ready_at = self._clock() + float(self.settings.orchestrate_gap_seconds)
+        print(f"Full-auto {what}: {settle.url}", flush=True)
+        return True
+
+    def _run_id(self, url: str, run_dir: Path) -> str:
+        """The run this child worked on, from its own output or an earlier try."""
+        for name in ("stdout.log", "stderr.log"):
+            try:
+                with (run_dir / name).open("rb") as handle:
+                    found = _RUN_ID.search(handle.read())
+            except OSError:
+                continue
+            if found:
+                return found.group().decode()
+        return str((self._read_retries().get(url) or {}).get("run_id") or "")
+
+    def _retries_path(self) -> Path:
+        return self._dir() / "retries.json"
+
+    def _read_retries(self) -> dict[str, dict]:
+        try:
+            data = json.loads(self._retries_path().read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {}
+        return {k: v for k, v in data.items() if isinstance(v, dict)} if isinstance(data, dict) else {}
+
+    def _write_retries(self, data: dict[str, dict]) -> None:
+        path = self._retries_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        temporary.replace(path)
+
+    def _remember(self, url: str, **fields: object) -> None:
+        data = self._read_retries()
+        data[url] = {**(data.get(url) or {}), **fields}
+        self._write_retries(data)
+
+    def _drop_old_retries(self, queued: set[str]) -> dict[str, dict]:
+        """An entry that left the queue by hand must not continue its old run later."""
+        data = self._read_retries()
+        kept = {url: state for url, state in data.items() if url in queued}
+        if kept != data and self.settings.queue_text_file.is_file():
+            self._write_retries(kept)
+        return kept
+
+    def _forget(self, url: str) -> None:
+        data = self._read_retries()
+        if data.pop(url, None) is not None:
+            self._write_retries(data)
 
     def _observe(self) -> int | None | _Running:
         active = self._active
@@ -336,8 +445,11 @@ class QueueOrchestrator:
         )
 
     def _make_run_dir(self, url: str) -> Path:
-        canonical = youtube_url(url)
+        urls = split_urls(url)
+        canonical = youtube_url(urls[0]) if urls else None
         ident = canonical.split("v=", 1)[1] if canonical and "v=" in canonical else "invalid"
+        if len(urls) > 1:
+            ident += f"-and-{len(urls) - 1}-more"
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         path = self._dir() / f"{stamp}-{ident}-{uuid4().hex[:6]}"
         path.mkdir(parents=True, exist_ok=True)
@@ -376,10 +488,12 @@ class QueueOrchestrator:
         argv: list[str],
         started_at: str,
         fraction: float | None,
+        hand_over: bool = True,
     ) -> None:
         from portal.fraction import read_product_default
 
         kept = fraction if fraction is not None else read_product_default(self.settings.product_dir)
+        urls = split_urls(url)
         payload = {
             "url": url,
             "argv": argv,
@@ -388,11 +502,16 @@ class QueueOrchestrator:
             "ideal_fraction_of_source": kept,
         }
         (run_dir / "request.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        if not hand_over:
+            return  # a resumed run already has its share
+        intake = {"url": urls[0] if urls else url, "ideal_fraction_of_source": kept}
+        if len(urls) > 1:
+            intake["urls"] = urls
         drop = self.settings.product_dir / "ASSETS" / "portal_intake.json"
         drop.parent.mkdir(parents=True, exist_ok=True)
         temporary = drop.with_suffix(".json.tmp")
         temporary.write_text(
-            json.dumps({"url": url, "ideal_fraction_of_source": kept}, indent=2),
+            json.dumps(intake, indent=2),
             encoding="utf-8",
         )
         temporary.replace(drop)
@@ -436,8 +555,12 @@ def _reason(code: int | None) -> str:
         return "completed"
     if code == 1:
         return "incomplete run or download failure"
-    if code == 2:
+    if code == _EXIT_REJECTED:
         return "command rejected"
+    if code == _EXIT_NO_ROOM:
+        return "not enough disk space"
+    if code == _EXIT_TRY_LATER:
+        return "no usable video right now"
     if code < 0:
         return f"killed by signal {_signal_name(code)}"
     return f"exited with status {code}"

@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 from portal.allowlist import job_env
 from portal.config import Settings
-from portal.queue_file import clean_title, read_entries, record_lookup, youtube_url
+from portal.queue_file import clean_title, entry_videos, read_entries, record_lookup, youtube_url
 
 _OEMBED = "https://www.youtube.com/oembed"
 _MAX_LOOKUP_SECONDS = 30.0
@@ -62,11 +62,22 @@ class TitleLookups:
         self._kids: dict[str, _Running] = {}
         self._started: set[str] = set()
         self._pending: dict[str, str] = {}
+        self._done: dict[str, str] = {}
 
     def spawn_missing(self) -> None:
-        for url, title, lookup, _fraction in read_entries(self.settings.queue_text_file):
-            canonical = youtube_url(url)
-            if not canonical or title or lookup == "failed" or canonical in self._started:
+        waiting = [
+            video
+            for url, title, lookup, _fraction in read_entries(self.settings.queue_text_file)
+            for video in entry_videos(url, title, lookup)
+        ]
+        for video in waiting:
+            canonical = youtube_url(video["url"])
+            if not canonical or video["title"] or video["lookup"] == "failed":
+                continue
+            if canonical in self._started:
+                # Looked up for another entry already: use that answer here too.
+                if canonical in self._done:
+                    self._pending[canonical] = self._done[canonical]
                 continue
             self._started.add(canonical)
             print(f"Looking up title: {canonical}", flush=True)
@@ -133,6 +144,7 @@ class TitleLookups:
             if outcome == "busy":
                 continue
             self._pending.pop(url)
+            self._done[url] = title
             wrote = True
             if title:
                 print(f"Title: {title}", flush=True)

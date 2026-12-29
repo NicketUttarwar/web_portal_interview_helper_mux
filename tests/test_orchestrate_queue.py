@@ -19,6 +19,10 @@ OTHER = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
 
 _STUB = """#!/bin/sh
 echo stub-stdout
+if [ -n "${STUB_RUN-}" ]; then
+  mkdir -p "ASSETS/executions/$STUB_RUN"
+  echo "Created $STUB_RUN"
+fi
 echo stub-stderr >&2
 {
   echo "ARGV:$*"
@@ -40,6 +44,7 @@ def _cfg(tmp_path, *, gap: float = 0):
         cfg,
         orchestrations_dir=tmp_path / "orchestrations",
         orchestrate_gap_seconds=gap,
+        resume_wait_seconds=0,
     )
 
 
@@ -137,11 +142,25 @@ def test_success_removes_the_url_and_records_the_command(tmp_path, monkeypatch):
     assert not (cfg.orchestrations_dir / "current.json").exists()
 
 
-def test_a_failed_child_is_removed_once(tmp_path, monkeypatch):
+RUN = "exec_7_0f2ada2f_20261103T020000Z"
+
+
+def _commands(tmp_path) -> list[str]:
+    lines = _report(tmp_path).read_text(encoding="utf-8").splitlines()
+    return [line for line in lines if line.startswith("ARGV:")]
+
+
+def _outcomes(cfg) -> list[str]:
+    results = [json.loads((run / "result.json").read_text(encoding="utf-8")) for run in _runs(cfg)]
+    return [item["outcome"] for item in sorted(results, key=lambda item: item["ended_at"])]
+
+
+def test_a_failed_run_is_resumed_and_the_last_try_may_be_plain(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path)
     _install_stub(cfg)
     monkeypatch.setenv("STUB_REPORT", str(_report(tmp_path)))
     monkeypatch.setenv("STUB_EXIT", "1")
+    monkeypatch.setenv("STUB_RUN", RUN)
     cfg.queue_text_file.write_text(WATCH + "\n", encoding="utf-8")
     orch = QueueOrchestrator(cfg)
     try:
@@ -151,36 +170,85 @@ def test_a_failed_child_is_removed_once(tmp_path, monkeypatch):
     finally:
         orch.stop()
     assert cfg.queue_text_file.read_text(encoding="utf-8") == ""
-    result = _result(cfg)
-    assert result["outcome"] == "failed"
-    assert result["returncode"] == 1
-    assert result["reason"] == "incomplete run or download failure"
-    assert result["removed_from_queue"] is True
-    assert _report(tmp_path).read_text(encoding="utf-8").count("ARGV:") == 1
+    commands = _commands(tmp_path)
+    assert len(commands) == 4
+    assert commands[0].endswith(f"--url {WATCH}")
+    assert commands[1].endswith(f"--run-id {RUN}") and commands[2] == commands[1]
+    assert commands[3].endswith(f"--run-id {RUN} --finish-plain")
+    assert _outcomes(cfg) == ["retry", "retry", "retry", "failed"]
+    assert not json.loads((cfg.orchestrations_dir / "retries.json").read_text(encoding="utf-8"))
 
 
-def test_a_killed_child_is_recorded_and_removed(tmp_path, monkeypatch):
+def test_a_killed_run_continues_without_using_a_try(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path)
     _install_stub(cfg)
     monkeypatch.setenv("STUB_REPORT", str(_report(tmp_path)))
     monkeypatch.setenv("STUB_SLEEP", "30")
+    monkeypatch.setenv("STUB_RUN", RUN)
     cfg.queue_text_file.write_text(WATCH + "\n", encoding="utf-8")
     orch = QueueOrchestrator(cfg)
     try:
         assert orch.poll() is False
-        assert _wait_until(lambda: orch._active is not None and (cfg.orchestrations_dir / "current.json").is_file())
+        assert _wait_until(lambda: _report(tmp_path).is_file() and _commands(tmp_path))
         current = json.loads((cfg.orchestrations_dir / "current.json").read_text(encoding="utf-8"))
+        monkeypatch.setenv("STUB_SLEEP", "")
         os.killpg(int(current["pid"]), signal.SIGKILL)
+        assert _wait_until(lambda: orch.poll() is False and "retries.json" in os.listdir(cfg.orchestrations_dir))
+        state = json.loads((cfg.orchestrations_dir / "retries.json").read_text(encoding="utf-8"))
+        assert (state[WATCH]["failures"], state[WATCH]["run_id"]) == (0, RUN)
         _finish(orch, cfg, WATCH)
     finally:
         orch.stop()
-    assert cfg.queue_text_file.read_text(encoding="utf-8") == ""
-    result = _result(cfg)
-    assert result["outcome"] == "failed"
-    assert result["returncode"] < 0
-    assert result["signal"]
-    assert result["reason"] == f"killed by signal {result['signal']}"
-    assert result["removed_from_queue"] is True
+    assert _commands(tmp_path)[1].endswith(f"--run-id {RUN}")
+    assert _outcomes(cfg) == ["retry", "success"]
+
+
+def test_a_video_that_is_not_ready_waits_while_the_next_runs(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    _install_stub(cfg)
+    monkeypatch.setenv("STUB_REPORT", str(_report(tmp_path)))
+    monkeypatch.setenv("STUB_EXIT", "75")
+    cfg.queue_text_file.write_text(WATCH + "\n" + OTHER + "\n", encoding="utf-8")
+    orch = QueueOrchestrator(cfg)
+    try:
+        assert orch.poll() is False
+        monkeypatch.setenv("STUB_EXIT", "0")
+        _finish(orch, cfg, OTHER)
+        assert orch.poll() is False
+        assert cfg.queue_text_file.read_text(encoding="utf-8") == WATCH + "\n"
+        assert len(_commands(tmp_path)) == 2
+    finally:
+        orch.stop()
+
+
+def test_a_full_disk_never_uses_up_the_entry(tmp_path, monkeypatch):
+    cfg = replace(_cfg(tmp_path), retry_hold_seconds=0)
+    _install_stub(cfg)
+    monkeypatch.setenv("STUB_REPORT", str(_report(tmp_path)))
+    monkeypatch.setenv("STUB_EXIT", "74")
+    cfg.queue_text_file.write_text(WATCH + "\n", encoding="utf-8")
+    orch = QueueOrchestrator(cfg)
+    try:
+        assert _wait_until(lambda: orch.poll() or len(_runs(cfg)) > 5)
+        assert cfg.queue_text_file.read_text(encoding="utf-8") == WATCH + "\n"
+    finally:
+        orch.stop()
+
+
+def test_a_group_is_one_command_with_every_link_in_order(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    _install_stub(cfg)
+    monkeypatch.setenv("STUB_REPORT", str(_report(tmp_path)))
+    group = f"{OTHER} {WATCH}"
+    append_queue(cfg.queue_text_file, group, fraction=0.5)
+    orch = QueueOrchestrator(cfg)
+    try:
+        _finish(orch, cfg, group)
+    finally:
+        orch.stop()
+    assert _commands(tmp_path)[0].endswith(f"--url {OTHER} --url {WATCH}")
+    intake = json.loads((cfg.product_dir / "ASSETS" / "portal_intake.json").read_text(encoding="utf-8"))
+    assert intake == {"url": OTHER, "urls": [OTHER, WATCH], "ideal_fraction_of_source": 0.5}
 
 
 def test_the_next_url_waits_through_the_gap(tmp_path, monkeypatch):
@@ -298,3 +366,34 @@ def test_a_line_that_is_not_youtube_is_removed_without_the_product(tmp_path, mon
         assert failed["removed_from_queue"] is True
     finally:
         orch.stop()
+
+
+def test_a_failed_run_waits_before_it_is_resumed(tmp_path, monkeypatch):
+    cfg = replace(_cfg(tmp_path), resume_wait_seconds=300)
+    _install_stub(cfg)
+    monkeypatch.setenv("STUB_REPORT", str(_report(tmp_path)))
+    monkeypatch.setenv("STUB_EXIT", "1")
+    monkeypatch.setenv("STUB_RUN", RUN)
+    cfg.queue_text_file.write_text(WATCH + "\n", encoding="utf-8")
+    orch = QueueOrchestrator(cfg)
+    retries = cfg.orchestrations_dir / "retries.json"
+    try:
+        assert _wait_until(lambda: orch.poll() or retries.is_file())
+        state = json.loads(retries.read_text(encoding="utf-8"))[WATCH]
+        assert 290 < state["not_before"] - time.time() <= 300
+        for _ in range(3):
+            orch.poll()
+        assert len(_commands(tmp_path)) == 1
+        cfg.queue_text_file.write_text("", encoding="utf-8")  # taken out by hand
+        orch.poll()
+        assert json.loads(retries.read_text(encoding="utf-8")) == {}
+    finally:
+        orch.stop()
+
+
+def test_the_run_id_is_found_after_a_long_download_log(tmp_path):
+    cfg = _cfg(tmp_path)
+    run_dir = tmp_path / "attempt"
+    run_dir.mkdir()
+    (run_dir / "stdout.log").write_bytes(b"[download] 1%\r" * 200_000 + RUN.encode())
+    assert QueueOrchestrator(cfg)._run_id(WATCH, run_dir) == RUN

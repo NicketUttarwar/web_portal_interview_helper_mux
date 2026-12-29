@@ -50,21 +50,22 @@ def test_unknown_kind_is_rejected_and_not_started(tmp_path):
     assert not cfg.job_dir(job.id).exists()
 
 
-def test_public_page_omits_the_payload_and_escapes_detail():
-    job = Job(
-        id="job-1",
-        kind="echo",
-        status=JobStatus.finished,
-        payload="SECRET-PAYLOAD-XYZ",
-        detail="<script>alert(1)</script>",
-        created_at=datetime(2026, 11, 3, tzinfo=timezone.utc),
-        updated_at=datetime(2026, 11, 3, 1, tzinfo=timezone.utc),
-    )
-    page = render_queue_html([job], published_at=datetime(2026, 11, 3, 2, tzinfo=timezone.utc))
-    assert "SECRET-PAYLOAD-XYZ" not in page
+def test_public_page_shows_entries_and_escapes_titles():
+    entry = {
+        "ideal_fraction_of_source": 0.65,
+        "videos": [
+            {"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "title": "<script>alert(1)</script>", "lookup": ""},
+            {"url": "https://www.youtube.com/watch?v=jNQXAC9IVRw", "title": "", "lookup": ""},
+        ],
+    }
+    page = render_queue_html([entry], published_at=datetime(2026, 11, 3, 2, tzinfo=timezone.utc))
     assert "<script>" not in page
     assert "&lt;script&gt;" in page
-    assert "job-1" in page
+    assert page.count("<li>") == 3
+    assert "Looking up title…" in page
+    assert page.count("Target: 65% of the combined length") == 1
+    alone = render_queue_html([{**entry, "videos": entry["videos"][:1]}])
+    assert "Target: 65%<" in alone
 
 
 def test_publish_puts_the_queue_page(tmp_path):
@@ -82,13 +83,13 @@ def test_publish_puts_the_queue_page(tmp_path):
             self.calls.append(kwargs)
 
     client = FakeS3()
-    published = QueuePublisher(cfg, client=client).publish([])
+    published = QueuePublisher(cfg, client=client).publish()
     assert published is None
     call = client.calls[0]
     assert call["Bucket"] == "zero-shot-media-website-bucket"
     assert call["Key"] == "queue.html"
     assert call["ContentType"] == "text/html; charset=utf-8"
-    assert b"No jobs yet." in call["Body"]
+    assert b"No videos yet." in call["Body"]
 
 
 def test_job_env_drops_aws_credentials(tmp_path, monkeypatch):
@@ -183,8 +184,11 @@ def test_site_text_is_accepted_only_for_the_live_run(tmp_path):
     assert "intake/abc/note.txt" not in publisher._client.objects
     assert "intake/abc/nope.txt" not in publisher._client.objects
     assert "intake/old/note.txt" not in publisher._client.objects
-    page = render_queue_html(jobs)
-    assert url not in page
+    publisher.publish()
+    page = publisher._client.objects["queue.html"]
+    page = page.decode() if isinstance(page, bytes) else page
+    assert page.count(f'href="{url}"') == 1
+    assert "echo" not in page
 
 
 def test_the_same_video_is_not_added_twice(tmp_path):
@@ -217,8 +221,20 @@ def test_status_lists_each_url_with_its_title(tmp_path):
     assert document["queue"] == ["fromlocal", watch]
     assert document["ideal_fraction_of_source"] == 0.65
     assert document["entries"] == [
-        {"url": "fromlocal", "title": "", "lookup": "", "ideal_fraction_of_source": 0.65},
-        {"url": watch, "title": "Rick Astley", "lookup": "", "ideal_fraction_of_source": 0.65},
+        {
+            "url": "fromlocal",
+            "title": "",
+            "lookup": "",
+            "ideal_fraction_of_source": 0.65,
+            "videos": [{"url": "fromlocal", "title": "", "lookup": ""}],
+        },
+        {
+            "url": watch,
+            "title": "Rick Astley",
+            "lookup": "",
+            "ideal_fraction_of_source": 0.65,
+            "videos": [{"url": watch, "title": "Rick Astley", "lookup": ""}],
+        },
     ]
 
 
@@ -409,11 +425,11 @@ def test_reads_assignments_without_exporting_them(tmp_path):
 
 def test_publish_and_presence_only_print_when_state_changes(tmp_path, capsys):
     _cfg, publisher = _publisher(tmp_path)
-    publisher.publish([])
+    publisher.publish()
     publisher._last_body = None
-    publisher.publish([])
+    publisher.publish()
     assert capsys.readouterr().out.splitlines() == [
-        "Published s3 queue page queue.html (0 jobs).",
+        "Published s3 queue page queue.html (0 entries).",
     ]
 
     publisher.publish_presence(active=True, run_id="run-1")

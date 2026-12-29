@@ -16,5 +16,9 @@
   "queue_history_file": "queue-history.txt",
   "title_lookup_timeout_seconds": 30,
   "orchestrations_dir": "ASSETS/orchestrations",
-  "orchestrate_gap_seconds": 5
+  "orchestrate_gap_seconds": 5,
+  "resume_attempts": 3,
+  "resume_wait_seconds": 300,
+  "retry_hold_seconds": 1800,
+  "groups_enabled": true
 }
