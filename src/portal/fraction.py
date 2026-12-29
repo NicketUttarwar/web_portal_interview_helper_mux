@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-FILE_DEFAULT = 0.65
+FILE_DEFAULT = 0.25
 
 
 def read_product_default(product_dir: Path) -> float:
     """Read ``analysis.delivery_brief.ideal_fraction_of_source`` once.
 
-    A missing file or key is ``0.65``. Callers keep the returned number and
+    A missing file or key is ``0.25``. Callers keep the returned number and
     do not re-read the file on later ticks.
     """
     path = product_dir / "config" / "app.defaults.json"

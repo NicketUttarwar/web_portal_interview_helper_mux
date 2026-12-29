@@ -52,7 +52,7 @@ def public_entries(settings: Settings, keep_fraction: float) -> list[dict[str, o
 class QueuePublisher:
     """Uploads the site files and the heartbeat that carries the light and the queue."""
 
-    def __init__(self, settings: Settings, client=None, keep_fraction: float = 0.65) -> None:
+    def __init__(self, settings: Settings, client=None, keep_fraction: float = 0.25) -> None:
         self.settings = settings
         self._client = client
         self.keep_fraction = keep_fraction
@@ -306,7 +306,7 @@ class QueuePublisher:
 
 
 def _parse_intake_payload(
-    raw: bytes, *, fallback: float = 0.65
+    raw: bytes, *, fallback: float = 0.25
 ) -> tuple[str, dict[str, str], float]:
     """Support both JSON intake payloads (with web metadata) and plain-text URLs.
 

@@ -10,7 +10,7 @@ from portal.queue_file import append_queue, parse_queue_line, set_title
 
 
 def test_a_missing_product_default_publishes_the_fallback(tmp_path):
-    assert read_product_default(tmp_path) == 0.65
+    assert read_product_default(tmp_path) == 0.25
 
 
 def test_a_bad_fraction_uses_the_startup_snapshot():

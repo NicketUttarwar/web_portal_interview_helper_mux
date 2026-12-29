@@ -364,8 +364,8 @@ html.motion .house-layer{opacity:0}
       <p class="light-note" id="light-note">Look at the light in the top right corner. When it glows, we’re taking new videos.</p>
       <form class="url-form" id="url-form" novalidate>
         <div class="keep-share">
-          <label for="keep-fraction">Target share of the original to keep: <span id="keep-fraction-value">65%</span></label>
-          <input id="keep-fraction" type="range" min="10" max="100" step="1" value="65" disabled aria-describedby="keep-hint">
+          <label for="keep-fraction">Target share of the original to keep: <span id="keep-fraction-value">25%</span></label>
+          <input id="keep-fraction" type="range" min="10" max="100" step="1" value="25" disabled aria-describedby="keep-hint">
           <p class="keep-hint" id="keep-hint">This is a target for how much of the original video we keep, not the length of the finished episode. The final podcast may run longer than this share.<span id="group-hint" hidden> Several videos become one episode, in the order you list them, and the target applies to their combined length.</span></p>
         </div>
         <ol class="url-rows" id="url-rows">
@@ -1019,7 +1019,7 @@ html.motion .house-layer{opacity:0}
       return getIp().then(function (ip) {
         var tz = "";
         try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (_e) {}
-        var share = slider ? Number(slider.value) / 100 : 0.65;
+        var share = slider ? Number(slider.value) / 100 : 0.25;
         var payload = JSON.stringify({
           url: urls[0],
           urls: urls,
