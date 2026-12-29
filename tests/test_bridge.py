@@ -66,6 +66,11 @@ def test_public_page_shows_entries_and_escapes_titles():
     assert page.count("Target: 65% of the combined length") == 1
     alone = render_queue_html([{**entry, "videos": entry["videos"][:1]}])
     assert "Target: 65%<" in alone
+    # A single video uses the group layout, and the number counts entries.
+    assert alone.count("<ul><li>") == 1 and "<p>1 episode</p>" in alone
+    both = render_queue_html([entry, {**entry, "videos": entry["videos"][:1]}])
+    assert "<p>2 episodes</p>" in both
+    assert both.count("<ol") == 1 and both.count("<li><ul>") == 2
 
 
 def test_publish_puts_the_queue_page(tmp_path):

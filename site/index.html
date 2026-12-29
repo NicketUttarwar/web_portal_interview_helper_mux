@@ -177,22 +177,18 @@ html.motion .g3-hand{animation:q-spin 9s linear infinite}
 .url-board{margin-top:28px;max-height:320px;overflow:auto;overscroll-behavior:contain;padding:16px;border:1px solid #2a3344;border-radius:16px;background:#12151c}
 .submit-url[data-queue="down"] .url-board{background:#10131a;border-color:#2a3142}
 .url-board .desk-kicker{margin:0 0 12px}
-.url-table{width:100%;border-collapse:collapse}
-.url-table th{text-align:left;padding:0 14px 10px;color:#5a6478;font-family:var(--f-display);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-.url-table td{padding:12px 14px;border-top:1px solid #2a3344;vertical-align:top;background:#171b26;color:#d5deee}
-.url-table td:first-child{word-break:break-all}
-.url-table .url-title{color:#f5f8ff}
-.url-table .url-title.is-pending{color:#a3b0c7}
-.submit-url[data-queue="live"] .url-table td{background:#10141f;color:#f5f8ff;border-color:#1c2433}
-@media (max-width:700px){.url-table,.url-table thead,.url-table tbody,.url-table tr,.url-table th,.url-table td{display:block}.url-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.url-table td{border-top:0}.url-table tr{border:1px solid #2a3344;border-radius:12px;overflow:hidden;margin-bottom:8px}.url-table td:first-child{font-size:14px;padding-bottom:0}.url-table td:first-child::before{content:"URL";display:block;margin-bottom:4px;color:#5a6478;font-family:var(--f-display);font-size:11px;font-weight:700;letter-spacing:.08em}.url-table td:last-child::before{content:"Title";display:block;margin-bottom:4px;color:#5a6478;font-family:var(--f-display);font-size:11px;font-weight:700;letter-spacing:.08em}}
-.url-table .url-group{word-break:normal;overflow-wrap:anywhere}
-.url-group ol{margin:0;padding-left:1.7em;list-style:decimal}
-.url-group li::marker{color:#a3b0c7}
-.url-group li+li{margin-top:10px}
-.url-group .url-title{display:block}
-.url-group a{color:#6ef0ff}
+.url-list{margin:0;padding:0;list-style:none;counter-reset:entry}
+.url-entry{counter-increment:entry;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;padding:12px 14px;border-top:1px solid #2a3344;background:#171b26;color:#d5deee;overflow-wrap:anywhere}
+.url-entry::before{content:counter(entry) ".";grid-row:1 / span 2;min-width:1.6em;text-align:right;color:#a3b0c7}
+.url-entry>*{grid-column:2}
+.submit-url[data-queue="live"] .url-entry{background:#10141f;color:#f5f8ff;border-color:#1c2433}
+.url-videos{margin:0;padding:0;list-style:none}
+.url-videos li+li{margin-top:10px}
+.url-title{display:block;color:#f5f8ff}
+.url-title.is-pending{color:#a3b0c7}
+.url-videos a{color:#6ef0ff}
 .url-share{margin:10px 0 0;color:#a3b0c7}
-@media (max-width:700px){.url-form .url-rows.is-group .url-row{grid-template-columns:1.6em minmax(0,1fr)}.url-rows.is-group .row-tools{grid-column:2}.url-table .url-group{font-size:16px;padding-bottom:12px}.url-table td.url-group::before{content:none}}
+@media (max-width:700px){.url-form .url-rows.is-group .url-row{grid-template-columns:1.6em minmax(0,1fr)}.url-rows.is-group .row-tools{grid-column:2}}
 .url-how{margin:0 0 14px;color:#a3b0c7;font-size:15px}
 .url-empty{margin:0;color:#a3b0c7}
 @media (max-width:700px){.url-form{grid-template-columns:1fr}#url-submit{width:100%}}
@@ -399,16 +395,10 @@ html.motion .house-layer{opacity:0}
         </a>
       </section>
       <div class="url-board" id="url-board">
-        <p class="desk-kicker">The queue</p>
-        <p class="url-how">Each row is one episode. A single video shows its URL, then its title, filled in after lookup, with the keep share beside it. An episode made from several videos lists each one on its own line, with the target below.</p>
+        <p class="desk-kicker">The queue<span id="url-count"></span></p>
+        <p class="url-how">Each numbered entry is one episode, however many videos it uses. Every video shows its title, filled in after lookup, and its link, with the target below.</p>
         <p class="url-empty" id="url-empty">No URLs yet.</p>
-        <table class="url-table" id="url-table">
-          <caption class="sr">Accepted episodes. For a single video, the first column is the URL and the second is the title and the keep share. A group lists every video in one cell.</caption>
-          <thead>
-            <tr><th>URL</th><th>Title</th></tr>
-          </thead>
-          <tbody id="url-queue"></tbody>
-        </table>
+        <ol class="url-list" id="url-queue" role="list" aria-label="Accepted episodes"></ol>
       </div>
     </div>
   </section>
@@ -706,6 +696,7 @@ html.motion .house-layer{opacity:0}
   var form = document.getElementById("url-form");
   var button = document.getElementById("url-submit");
   var list = document.getElementById("url-queue");
+  var entryCount = document.getElementById("url-count");
   var pending = [];
   var serverQueue = [];
   var lightNote = document.getElementById("light-note");
@@ -889,11 +880,14 @@ html.motion .house-layer{opacity:0}
     if (!ttl || ttl < 1) return false;
     return ageSeconds(data.published_at) <= ttl;
   }
-  function groupCell(videos, share) {
-    var cell = document.createElement("td");
-    var lines = document.createElement("ol");
-    cell.colSpan = 2;
-    cell.className = "url-group";
+  function queueEntry(entry) {
+    var item = document.createElement("li");
+    var lines = document.createElement("ul");
+    var videos = queueVideos(entry);
+    var share = keepPercent(entry);
+    item.className = "url-entry";
+    lines.className = "url-videos";
+    lines.setAttribute("role", "list");
     videos.forEach(function (video) {
       var line = document.createElement("li");
       var title = document.createElement("span");
@@ -905,14 +899,14 @@ html.motion .house-layer{opacity:0}
       line.append(title, link);
       lines.append(line);
     });
-    cell.append(lines);
+    item.append(lines);
     if (share) {
       var target = document.createElement("p");
       target.className = "url-share";
-      target.textContent = "Target: " + share + " of the combined length";
-      cell.append(target);
+      target.textContent = "Target: " + share + (videos.length > 1 ? " of the combined length" : "");
+      item.append(target);
     }
-    return cell;
+    return item;
   }
   function renderQueue() {
     var seen = {};
@@ -925,23 +919,8 @@ html.motion .house-layer{opacity:0}
       seen[key] = true;
       rows.push(item);
     });
-    list.replaceChildren.apply(list, rows.map(function (entry) {
-      var videos = queueVideos(entry);
-      var share = keepPercent(entry);
-      var item = document.createElement("tr");
-      if (videos.length > 1) {
-        item.append(groupCell(videos, share));
-        return item;
-      }
-      var urlCell = document.createElement("td");
-      var titleCell = document.createElement("td");
-      var title = videoLabel(videos[0]);
-      urlCell.textContent = videos[0].url;
-      titleCell.className = "url-title" + (videos[0].title ? "" : " is-pending");
-      titleCell.textContent = share ? (title ? title + " · " + share : share) : title;
-      item.append(urlCell, titleCell);
-      return item;
-    }));
+    list.replaceChildren.apply(list, rows.map(queueEntry));
+    entryCount.textContent = rows.length ? " · " + rows.length + (rows.length === 1 ? " episode" : " episodes") : "";
     empty.hidden = rows.length > 0;
   }
   function paint(data) {

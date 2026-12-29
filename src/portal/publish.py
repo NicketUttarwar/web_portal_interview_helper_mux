@@ -41,10 +41,11 @@ _PAGE = """<!DOCTYPE html>
   a {{ color: #6ef0ff; }}
   h1 {{ font-size: 2.4rem; letter-spacing: -0.04em; margin: 24px 0 8px; }}
   p {{ color: #a3b0c7; }}
-  .queue {{ list-style: none; margin: 28px 0 0; padding: 0; }}
+  .queue {{ margin: 28px 0 0; padding-left: 2em; }}
   .queue > li {{ padding: 16px 0; border-bottom: 1px solid #1c2433; overflow-wrap: anywhere; }}
-  .queue ol {{ margin: 0; padding-left: 1.6em; }}
-  .queue ol li + li {{ margin-top: 10px; }}
+  .queue > li::marker {{ color: #a3b0c7; }}
+  .queue ul {{ list-style: none; margin: 0; padding: 0; }}
+  .queue ul li + li {{ margin-top: 10px; }}
   .queue .share {{ margin: 8px 0 0; }}
 </style>
 </head>
@@ -86,7 +87,10 @@ def render_queue_html(
     if not entries:
         table = "<p>No videos yet.</p>"
     else:
-        table = '<ul class="queue">\n' + "\n".join(_entry(item) for item in entries) + "\n</ul>"
+        # One number per episode, however many videos it uses.
+        total = f"{len(entries)} episode" + ("" if len(entries) == 1 else "s")
+        rows = "\n".join(_entry(item) for item in entries)
+        table = f'<p>{total}</p>\n<ol class="queue">\n{rows}\n</ol>'
     return _PAGE.format(published=html.escape(stamp), table=table)
 
 
@@ -98,10 +102,9 @@ def _entry(item: dict[str, object]) -> str:
         title = video["title"] or ("Lookup unsuccessful" if video["lookup"] == "failed" else "Looking up title…")
         link = html.escape(video["url"], quote=True)
         lines.append(f'{html.escape(title)}<br><a href="{link}">{link}</a>')
-    if len(lines) == 1:
-        return f'<li>{lines[0]}<p class="share">Target: {share}</p></li>'
     rows = "".join(f"<li>{line}</li>" for line in lines)
-    return f'<li><ol>{rows}</ol><p class="share">Target: {share} of the combined length</p></li>'
+    whole = " of the combined length" if len(lines) > 1 else ""
+    return f'<li><ul>{rows}</ul><p class="share">Target: {share}{whole}</p></li>'
 
 
 class QueuePublisher:
