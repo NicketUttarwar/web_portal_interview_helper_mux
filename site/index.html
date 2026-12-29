@@ -147,9 +147,11 @@ html.motion .g3-hand{animation:q-spin 9s linear infinite}
 .row-note{grid-column:1 / -1;margin:0;color:#ffc857;font-size:15px}
 .url-rows.is-group .row-note{grid-column:2 / -1}
 .row-note:empty{display:none}
-.add-video{justify-self:start;min-height:48px;padding:0 22px;border:1px solid #6ef0ff;border-radius:999px;background:transparent;color:#6ef0ff;font:600 16px/1.2 "Avenir Next","Segoe UI",sans-serif;cursor:pointer}
+.add-video{justify-self:start;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 24px 0 14px;border:1px solid #6ef0ff;border-radius:999px;background:transparent;color:#6ef0ff;font:600 16px/1.2 "Avenir Next","Segoe UI",sans-serif;cursor:pointer}
 .add-video:disabled{border-color:#2a3344;color:#5a6478;cursor:default}
 .add-video[hidden]{display:none}
+.add-video .plus{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#6ef0ff;color:#070910;font-size:22px;line-height:1}
+.add-video:disabled .plus{background:#1c2433;color:#5a6478}
 .url-row input{width:100%;min-height:64px;border:1px solid #c9d4ea;border-radius:16px;background:#10141f;color:#f5f8ff;padding:0 18px;font:18px/1.3 "Avenir Next","Segoe UI",sans-serif}
 .url-row input:disabled{opacity:.55}
 #url-submit{min-height:64px;padding:0 28px;border:0;border-radius:999px;background:#6ef0ff;color:#070910;font-family:var(--f-display);font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
@@ -334,7 +336,7 @@ html.motion .house-layer{opacity:0}
         </li>
       </ol>
       <p class="light-note" id="light-note">Look at the light in the top right corner. When it glows, we’re taking new videos.</p>
-      <form class="url-form" id="url-form">
+      <form class="url-form" id="url-form" novalidate>
         <div class="keep-share">
           <label for="keep-fraction">Target share of the original to keep: <span id="keep-fraction-value">65%</span></label>
           <input id="keep-fraction" type="range" min="10" max="100" step="1" value="65" disabled aria-describedby="keep-hint">
@@ -346,7 +348,7 @@ html.motion .house-layer{opacity:0}
             <input id="youtube-url" type="url" inputmode="url" autocomplete="off" disabled placeholder="https://www.youtube.com/watch?v=">
           </li>
         </ol>
-        <button class="add-video" id="add-video" type="button" hidden>Add another video</button>
+        <button class="add-video" id="add-video" type="button" hidden><span class="plus" aria-hidden="true">+</span><span id="add-video-label">Add another video</span></button>
         <button id="url-submit" type="submit" disabled>Add to queue</button>
       </form>
       <p class="submit-note" id="submit-note" aria-live="polite"></p>
@@ -659,6 +661,7 @@ html.motion .house-layer{opacity:0}
   var empty = document.getElementById("url-empty");
   var rowList = document.getElementById("url-rows");
   var addVideo = document.getElementById("add-video");
+  var addLabel = document.getElementById("add-video-label");
   var groupHint = document.getElementById("group-hint");
   var maxVideos = 1;
   var slider = document.getElementById("keep-fraction");
@@ -688,7 +691,8 @@ html.motion .house-layer{opacity:0}
   }
   function youtubeUrl(value) {
     try {
-      var url = new URL(value);
+      var text = String(value).trim();
+      var url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : "https://" + text);
       var host = url.hostname.toLowerCase();
       var ok = host === "youtu.be" || host === "www.youtu.be" || host === "youtube.com" || host === "www.youtube.com" || host === "m.youtube.com" || host === "music.youtube.com";
       if (!ok || (url.protocol !== "https:" && url.protocol !== "http:")) return "";
@@ -765,7 +769,22 @@ html.motion .house-layer{opacity:0}
       row.remove();
       near.querySelector("input").focus();
     });
-    row.querySelector("input").addEventListener("input", arrangeRows);
+    var box = row.querySelector("input");
+    box.addEventListener("input", arrangeRows);
+    box.addEventListener("paste", function (event) {
+      // Several links pasted at once: one box each.
+      var text = event.clipboardData ? event.clipboardData.getData("text") : "";
+      var links = text.match(/https?:\/\/[^\s,;<>"']+/g) || [];
+      if (links.length < 2 || maxVideos < 2) return;
+      event.preventDefault();
+      var open = [box].concat(fields().filter(function (other) { return other !== box && !other.value.trim(); }));
+      links.forEach(function (link, index) {
+        if (index >= open.length && rowList.children.length < maxVideos) open.push(addRow());
+        if (open[index]) open[index].value = link;
+      });
+      note.textContent = links.length > open.length ? "One episode can use up to " + maxVideos + " videos, so " + (links.length - open.length) + " of the pasted links were left out." : "";
+      arrangeRows();
+    });
   }
   function addRow() {
     var row = document.createElement("li");
@@ -783,6 +802,7 @@ html.motion .house-layer{opacity:0}
     rowList.append(row);
     arrangeRows();
     input.focus();
+    return input;
   }
   function arrangeRows() {
     var rows = Array.prototype.slice.call(rowList.children);
@@ -805,7 +825,7 @@ html.motion .house-layer{opacity:0}
     });
     addVideo.hidden = maxVideos < 2;
     addVideo.disabled = off || rows.length >= maxVideos;
-    addVideo.textContent = rows.length >= maxVideos ? "Up to " + maxVideos + " videos" : "Add another video";
+    addLabel.textContent = rows.length >= maxVideos ? "Up to " + maxVideos + " videos" : "Add another video";
     groupHint.hidden = !many;
   }
   dressRow(rowList.children[0]);
