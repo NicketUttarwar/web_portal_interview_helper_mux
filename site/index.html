@@ -147,8 +147,11 @@ html.motion .g3-hand{animation:q-spin 9s linear infinite}
 .row-note{grid-column:1 / -1;margin:0;color:#ffc857;font-size:15px}
 .url-rows.is-group .row-note{grid-column:2 / -1}
 .row-note:empty{display:none}
-.add-video{justify-self:start;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 24px 0 14px;border:1px solid #6ef0ff;border-radius:999px;background:transparent;color:#6ef0ff;font:600 16px/1.2 "Avenir Next","Segoe UI",sans-serif;cursor:pointer}
-.add-video:disabled{border-color:#2a3344;color:#5a6478;cursor:default}
+.url-box{position:relative}
+.url-row.has-add input{padding-right:76px}
+.add-video{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:#6ef0ff;color:#070910;font:400 32px/1 "Avenir Next","Segoe UI",sans-serif;cursor:pointer}
+.add-video:hover{background:#a5f6ff}
+.add-video:disabled{background:#1c2433;color:#a3b0c7;cursor:default}
 .submit-url:not(.takes-many) .many-only{display:none}
 .add-line{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
 .many-note{position:relative;display:flex;align-items:center;gap:8px;margin:0;color:#d5deee;font-size:16px;line-height:1.4}
@@ -189,7 +192,7 @@ html.motion .g3-hand{animation:q-spin 9s linear infinite}
 .url-group .url-title{display:block}
 .url-group a{color:#6ef0ff}
 .url-share{margin:10px 0 0;color:#a3b0c7}
-@media (max-width:700px){.url-form .url-rows.is-group .url-row{grid-template-columns:1.6em minmax(0,1fr)}.url-rows.is-group .row-tools{grid-column:2}.add-video{width:100%}.url-table .url-group{font-size:16px;padding-bottom:12px}.url-table td.url-group::before{content:none}}
+@media (max-width:700px){.url-form .url-rows.is-group .url-row{grid-template-columns:1.6em minmax(0,1fr)}.url-rows.is-group .row-tools{grid-column:2}.url-table .url-group{font-size:16px;padding-bottom:12px}.url-table td.url-group::before{content:none}}
 .url-how{margin:0 0 14px;color:#a3b0c7;font-size:15px}
 .url-empty{margin:0;color:#a3b0c7}
 @media (max-width:700px){.url-form{grid-template-columns:1fr}#url-submit{width:100%}}
@@ -327,7 +330,7 @@ html.motion .house-layer{opacity:0}
     </div>
   </section>
 
-  <section id="submit" class="submit-url" data-tone="dark" data-queue="down" aria-labelledby="submit-title">
+  <section id="submit" class="submit-url takes-many" data-tone="dark" data-queue="down" aria-labelledby="submit-title">
     <div class="wrap">
       <h2 class="h2" id="submit-title">Try it yourself</h2>
       <p class="lede">Give us a YouTube video and we turn its audio into a mastered podcast episode.<span class="many-only"> Or give us several, and we summarize them into one.</span> It works best on interviews and topic explainers.</p>
@@ -360,19 +363,21 @@ html.motion .house-layer{opacity:0}
         <ol class="url-rows" id="url-rows">
           <li class="url-row">
             <label for="youtube-url">YouTube URL</label>
-            <input id="youtube-url" type="url" inputmode="url" autocomplete="off" disabled placeholder="https://www.youtube.com/watch?v=">
+            <div class="url-box">
+              <input id="youtube-url" type="url" inputmode="url" autocomplete="off" disabled placeholder="https://www.youtube.com/watch?v=">
+              <button class="add-video" id="add-video" type="button" aria-label="Add another video" title="Add another video" aria-describedby="many-text" disabled>+</button>
+            </div>
           </li>
         </ol>
         <div class="add-line">
-        <button class="add-video" id="add-video" type="button" aria-describedby="many-text" hidden><span class="plus" aria-hidden="true">+</span><span id="add-video-label">Add another video</span></button>
         <div class="many-note many-only" id="many-note">
-          <span id="many-text"><b>Include multiple videos</b> and we’ll summarize them into one podcast.</span>
+          <span id="many-text"><b>Include multiple videos:</b> press <b>+</b> to add up to <span class="info-max">5</span>, and we’ll summarize them into one podcast.</span>
           <button class="info-btn" id="info-btn" type="button" aria-label="How multiple videos work" aria-expanded="false" aria-describedby="info-tip"><span aria-hidden="true">i</span></button>
           <div class="info-tip" id="info-tip" role="tooltip">
             <strong>Several videos, one podcast</strong>
             <ol>
               <li>Paste the first YouTube link in the box.</li>
-              <li>Press + for each extra video, up to <span id="info-max">5</span> in all.</li>
+              <li>Press the + at the end of the box for each extra video, up to <span class="info-max">5</span> in all.</li>
               <li>Use the arrows to choose the order.</li>
               <li>Press Add to queue once. All of them become a single episode, and every video is credited.</li>
             </ol>
@@ -691,12 +696,10 @@ html.motion .house-layer{opacity:0}
   var empty = document.getElementById("url-empty");
   var rowList = document.getElementById("url-rows");
   var addVideo = document.getElementById("add-video");
-  var addLabel = document.getElementById("add-video-label");
-  var infoMax = document.getElementById("info-max");
   var infoNote = document.getElementById("many-note");
   var infoButton = document.getElementById("info-btn");
   var groupHint = document.getElementById("group-hint");
-  var maxVideos = 1;
+  var maxVideos = 5;
   var slider = document.getElementById("keep-fraction");
   var sliderValue = document.getElementById("keep-fraction-value");
   var sliderLocked = false;
@@ -830,7 +833,10 @@ html.motion .house-layer{opacity:0}
     input.autocomplete = "off";
     input.placeholder = "https://www.youtube.com/watch?v=";
     label.htmlFor = input.id;
-    row.append(label, input);
+    var box = document.createElement("div");
+    box.className = "url-box";
+    box.append(input);
+    row.append(label, box);
     dressRow(row);
     rowList.append(row);
     arrangeRows();
@@ -856,12 +862,16 @@ html.motion .house-layer{opacity:0}
         tool.disabled = off || (act === "Move up" && index === 0) || (act === "Move down" && index === rows.length - 1);
       });
     });
-    addVideo.hidden = maxVideos < 2;
-    addVideo.disabled = off || rows.length >= maxVideos;
-    addLabel.textContent = rows.length >= maxVideos ? "Up to " + maxVideos + " videos" : "Add another video";
+    // The + sits at the end of the last box, until every box is there.
+    var last = rows[rows.length - 1];
+    var room = rows.length < maxVideos;
+    rows.forEach(function (row) { row.classList.toggle("has-add", room && row === last); });
+    if (addVideo.parentNode !== last.querySelector(".url-box")) last.querySelector(".url-box").append(addVideo);
+    addVideo.hidden = !room;
+    addVideo.disabled = off;
     groupHint.hidden = !many;
     section.classList.toggle("takes-many", maxVideos > 1);
-    infoMax.textContent = maxVideos;
+    section.querySelectorAll(".info-max").forEach(function (spot) { spot.textContent = maxVideos; });
   }
   dressRow(rowList.children[0]);
   addVideo.addEventListener("click", addRow);
