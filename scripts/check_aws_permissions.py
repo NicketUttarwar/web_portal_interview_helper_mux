@@ -3,7 +3,7 @@
 
 The capability list follows the README: a Route 53 domain, a private S3
 site, CloudFront, and an ACM certificate in us-east-1. The queue is local.
-The local app uploads the latest queue HTML to S3. There is no API Gateway,
+The local app uploads the latest queue to S3. There is no API Gateway,
 Lambda, DynamoDB, or CloudWatch.
 
 This script does not create, buy, or change anything. Domain registration is
@@ -109,7 +109,7 @@ def capabilities(account_id: str) -> list[dict]:
         },
         {
             "name": "Private S3 site bucket",
-            "doc": "Private origin. The local app overwrites the queue HTML here on a period.",
+            "doc": "Private origin. The local app overwrites the queue status here on a period.",
             "actions": [
                 ("s3:CreateBucket", bucket),
                 ("s3:PutBucketPolicy", bucket),

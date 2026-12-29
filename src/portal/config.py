@@ -18,8 +18,6 @@ class Settings:
     product_dir: Path
     secrets_file: Path
     terraform_var_file: Path
-    publish_interval_seconds: float
-    queue_object_key: str
     queue_state_file: Path
     inbox_dir: Path
     job_timeout_seconds: float
@@ -67,8 +65,6 @@ def load_settings(root: Path | None = None) -> Settings:
         product_dir=_resolve_product_dir(repo, str(defaults["product_dir"])),
         secrets_file=_under_root(repo, str(defaults["secrets_file"])),
         terraform_var_file=_under_root(repo, str(defaults["terraform_var_file"])),
-        publish_interval_seconds=float(defaults.get("publish_interval_seconds", 15)),
-        queue_object_key=str(defaults.get("queue_object_key", "queue.html")),
         queue_state_file=_under_root(
             repo, str(defaults.get("queue_state_file", "ASSETS/queue.json"))
         ),

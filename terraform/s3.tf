@@ -42,6 +42,15 @@ resource "aws_s3_object" "index" {
   cache_control = "no-cache, no-store, must-revalidate"
 }
 
+resource "aws_s3_object" "queue" {
+  bucket        = aws_s3_bucket.zero_shot_media_website.id
+  key           = "queue.html"
+  source        = "${path.module}/../site/queue.html"
+  etag          = filemd5("${path.module}/../site/queue.html")
+  content_type  = "text/html; charset=utf-8"
+  cache_control = "no-cache, no-store, must-revalidate"
+}
+
 resource "aws_s3_object" "hero" {
   bucket       = aws_s3_bucket.zero_shot_media_website.id
   key          = "hero.jpg"

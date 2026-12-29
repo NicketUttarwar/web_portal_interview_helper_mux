@@ -10,7 +10,7 @@ from portal.allowlist import job_env
 from portal.config import REPO_ROOT, Settings, read_secrets, read_tf_assignment
 from portal.jobs import run_one
 from portal.models import Job, JobStatus
-from portal.publish import QueuePublisher, render_queue_html
+from portal.publish import QueuePublisher
 from portal.store import acquire_bridge_lock, enqueue, list_visible
 
 
@@ -22,8 +22,6 @@ def settings(tmp_path) -> Settings:
         product_dir=tmp_path / "interview_helper_mux",
         secrets_file=tmp_path / "secrets.env",
         terraform_var_file=tmp_path / "terraform.tfvars",
-        publish_interval_seconds=15,
-        queue_object_key="queue.html",
         queue_state_file=tmp_path / "ASSETS" / "queue.json",
         inbox_dir=tmp_path / "ASSETS" / "inbox",
         job_timeout_seconds=10,
@@ -50,51 +48,28 @@ def test_unknown_kind_is_rejected_and_not_started(tmp_path):
     assert not cfg.job_dir(job.id).exists()
 
 
-def test_public_page_shows_entries_and_escapes_titles():
-    entry = {
-        "ideal_fraction_of_source": 0.65,
-        "videos": [
-            {"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "title": "<script>alert(1)</script>", "lookup": ""},
-            {"url": "https://www.youtube.com/watch?v=jNQXAC9IVRw", "title": "", "lookup": ""},
-        ],
-    }
-    page = render_queue_html([entry], published_at=datetime(2026, 11, 3, 2, tzinfo=timezone.utc))
-    assert "<script>" not in page
-    assert "&lt;script&gt;" in page
-    assert page.count("<li>") == 3
-    assert "Looking up title…" in page
-    assert page.count("Target: 65% of the combined length") == 1
-    alone = render_queue_html([{**entry, "videos": entry["videos"][:1]}])
-    assert "Target: 65%<" in alone
-    # A single video uses the group layout, and the number counts entries.
-    assert alone.count("<ul><li>") == 1 and "<p>1 episode</p>" in alone
-    both = render_queue_html([entry, {**entry, "videos": entry["videos"][:1]}])
-    assert "<p>2 episodes</p>" in both
-    assert both.count("<ol") == 1 and both.count("<li><ul>") == 2
+def test_site_files_are_uploaded_once_and_the_old_queue_page_forwards(tmp_path, capsys):
+    _cfg, publisher = _publisher(tmp_path)
+    assert publisher.publish_site_page() is None
+    objects = publisher._client.objects
+    assert sorted(objects) == ["hero.jpg", "index.html", "podcast.jpg", "queue.html"]
+    assert b'location.replace("/#queue")' in objects["queue.html"]
+    assert len(capsys.readouterr().out.splitlines()) == 4
+    publisher.publish_site_page()
+    assert capsys.readouterr().out == ""
 
 
-def test_publish_puts_the_queue_page(tmp_path):
-    cfg = settings(tmp_path)
-    cfg.terraform_var_file.write_text(
-        's3_bucket_name = "zero-shot-media-website-bucket"\n',
-        encoding="utf-8",
-    )
-
-    class FakeS3:
-        def __init__(self) -> None:
-            self.calls = []
-
-        def put_object(self, **kwargs):
-            self.calls.append(kwargs)
-
-    client = FakeS3()
-    published = QueuePublisher(cfg, client=client).publish()
-    assert published is None
-    call = client.calls[0]
-    assert call["Bucket"] == "zero-shot-media-website-bucket"
-    assert call["Key"] == "queue.html"
-    assert call["ContentType"] == "text/html; charset=utf-8"
-    assert b"No videos yet." in call["Body"]
+def test_homepage_order_is_steps_then_the_box_then_the_queue():
+    page = (REPO_ROOT / "site" / "index.html").read_text(encoding="utf-8")
+    marks = [
+        "<span>1</span>", "<span>4</span>", "<span>5</span>", 'src="podcast.jpg"',
+        'id="queue"', 'id="youtube-url"', 'id="url-submit"', 'id="url-queue"', 'id="line"',
+    ]
+    places = [page.index(mark) for mark in marks]
+    assert places == sorted(places)
+    assert all(page.count(mark) == 1 for mark in marks)
+    assert "queue.html" not in page
+    assert '<a href="#queue">Queue</a>' in page
 
 
 def test_job_env_drops_aws_credentials(tmp_path, monkeypatch):
@@ -189,11 +164,10 @@ def test_site_text_is_accepted_only_for_the_live_run(tmp_path):
     assert "intake/abc/note.txt" not in publisher._client.objects
     assert "intake/abc/nope.txt" not in publisher._client.objects
     assert "intake/old/note.txt" not in publisher._client.objects
-    publisher.publish()
-    page = publisher._client.objects["queue.html"]
-    page = page.decode() if isinstance(page, bytes) else page
-    assert page.count(f'href="{url}"') == 1
-    assert "echo" not in page
+    publisher.publish_presence(active=True, run_id="abc")
+    status = publisher._client.objects["status.json"].decode()
+    assert json.loads(status)["queue"] == [url]
+    assert "echo" not in status
 
 
 def test_the_same_video_is_not_added_twice(tmp_path):
@@ -428,15 +402,8 @@ def test_reads_assignments_without_exporting_them(tmp_path):
     assert read_tf_assignment(tfvars, "aws_region") == "us-east-1"
 
 
-def test_publish_and_presence_only_print_when_state_changes(tmp_path, capsys):
+def test_presence_only_prints_when_state_changes(tmp_path, capsys):
     _cfg, publisher = _publisher(tmp_path)
-    publisher.publish()
-    publisher._last_body = None
-    publisher.publish()
-    assert capsys.readouterr().out.splitlines() == [
-        "Published s3 queue page queue.html (0 entries).",
-    ]
-
     publisher.publish_presence(active=True, run_id="run-1")
     publisher.publish_presence(active=True, run_id="run-1")
     publisher.publish_presence(active=False, run_id="run-1")

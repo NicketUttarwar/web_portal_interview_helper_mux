@@ -43,8 +43,6 @@ def serve(settings: Settings | None = None) -> int:
     publisher.discard_uploads()
     publisher.publish_site_page()
     publisher.publish_presence(active=True, run_id=run_id)
-    publisher.publish()
-    last_publish = time.monotonic()
     last_status = time.monotonic()
     guard = _Guard()
     with _Spinner() as spinner:
@@ -57,10 +55,9 @@ def serve(settings: Settings | None = None) -> int:
                     changed = True
                 guard("Title lookup", titles.spawn_missing)
                 now = time.monotonic()
-                if changed or now - last_publish >= settings.publish_interval_seconds:
-                    guard("Queue page", publisher.publish)
-                    last_publish = now
-                if guard("Title lookup", titles.poll) or now - last_status >= settings.status_interval_seconds:
+                if guard("Title lookup", titles.poll):
+                    changed = True
+                if changed or now - last_status >= settings.status_interval_seconds:
                     guard("Status", lambda: publisher.publish_presence(active=True, run_id=run_id))
                     last_status = now
                 if stop:
@@ -76,7 +73,6 @@ def serve(settings: Settings | None = None) -> int:
             titles.stop()
             publisher.publish_presence(active=False, run_id=run_id)
             publisher.discard_uploads(run_id)
-            publisher.publish()
             lock.close()
     print("Bridge stopped. The website light is off and new text is not accepted.", flush=True)
     return 0

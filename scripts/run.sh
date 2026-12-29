@@ -13,7 +13,7 @@
 #   ./scripts/run.sh status                  Print the local queue.
 #
 # Stopping the process is safe. Start it again later. While it is stopped, the
-# website keeps the last queue page that uploaded.
+# website keeps the last queue that uploaded.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

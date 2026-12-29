@@ -1,9 +1,8 @@
-"""Render the public queue page and upload that one object."""
+"""Upload the website files and the status the homepage draws the queue from."""
 
 from __future__ import annotations
 
 import hashlib
-import html
 import json
 from datetime import datetime, timezone
 
@@ -16,8 +15,14 @@ from portal.store import enqueue
 
 from portal.config import MAX_PAYLOAD_CHARS, Settings, read_secrets, read_tf_assignment
 
-# Pictures the homepage loads by a relative path.
-SITE_IMAGES = ("hero.jpg", "podcast.jpg")
+# Every file in site/ that visitors load. queue.html only forwards old links
+# to the queue on the homepage.
+SITE_FILES = (
+    ("index.html", "text/html; charset=utf-8"),
+    ("queue.html", "text/html; charset=utf-8"),
+    ("hero.jpg", "image/jpeg"),
+    ("podcast.jpg", "image/jpeg"),
+)
 MAX_INTAKE_BYTES = min(MAX_PAYLOAD_CHARS, 100_000)
 _S3_CONFIG = Config(signature_version="s3v4", s3={"addressing_style": "virtual"})
 
@@ -25,44 +30,9 @@ _S3_CONFIG = Config(signature_version="s3v4", s3={"addressing_style": "virtual"}
 def _intake_prefix(run_id: str) -> str:
     return f"intake/{run_id}/"
 
-_PAGE = """<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Queue — Zero Shot Media</title>
-<style>
-  :root {{ color-scheme: dark; }}
-  body {{
-    margin: 0; background: #070910; color: #e6ecf6;
-    font: 16px/1.5 "Avenir Next", "Segoe UI", sans-serif;
-  }}
-  main {{ max-width: 920px; margin: 0 auto; padding: 48px 20px 80px; }}
-  a {{ color: #6ef0ff; }}
-  h1 {{ font-size: 2.4rem; letter-spacing: -0.04em; margin: 24px 0 8px; }}
-  p {{ color: #a3b0c7; }}
-  .queue {{ margin: 28px 0 0; padding-left: 2em; }}
-  .queue > li {{ padding: 16px 0; border-bottom: 1px solid #1c2433; overflow-wrap: anywhere; }}
-  .queue > li::marker {{ color: #a3b0c7; }}
-  .queue ul {{ list-style: none; margin: 0; padding: 0; }}
-  .queue ul li + li {{ margin-top: 10px; }}
-  .queue .share {{ margin: 8px 0 0; }}
-</style>
-</head>
-<body>
-<main>
-  <p><a href="/">Zero Shot Media</a></p>
-  <h1>Queue</h1>
-  <p>Last published {published}. This is the copy the laptop uploaded. While <code>./scripts/run.sh</code> is running, a change locally shows up here. After that process stops, this page stays as it was.</p>
-  {table}
-</main>
-</body>
-</html>
-"""
-
 
 def public_entries(settings: Settings, keep_fraction: float) -> list[dict[str, object]]:
-    """The queue as both pages show it, newest first."""
+    """The queue as the homepage shows it, newest first."""
     entries: list[dict[str, object]] = []
     for url, title, lookup, fraction in reversed(read_entries(settings.queue_text_file)):
         videos = entry_videos(url, title, lookup)
@@ -79,115 +49,44 @@ def public_entries(settings: Settings, keep_fraction: float) -> list[dict[str, o
     return entries
 
 
-def render_queue_html(
-    entries: list[dict[str, object]], *, published_at: datetime | None = None
-) -> str:
-    moment = published_at or datetime.now(timezone.utc)
-    stamp = moment.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-    if not entries:
-        table = "<p>No videos yet.</p>"
-    else:
-        # One number per episode, however many videos it uses.
-        total = f"{len(entries)} episode" + ("" if len(entries) == 1 else "s")
-        rows = "\n".join(_entry(item) for item in entries)
-        table = f'<p>{total}</p>\n<ol class="queue">\n{rows}\n</ol>'
-    return _PAGE.format(published=html.escape(stamp), table=table)
-
-
-def _entry(item: dict[str, object]) -> str:
-    videos = item["videos"]
-    share = f"{round(float(item['ideal_fraction_of_source']) * 100)}%"
-    lines = []
-    for video in videos:
-        title = video["title"] or ("Lookup unsuccessful" if video["lookup"] == "failed" else "Looking up title…")
-        link = html.escape(video["url"], quote=True)
-        lines.append(f'{html.escape(title)}<br><a href="{link}">{link}</a>')
-    rows = "".join(f"<li>{line}</li>" for line in lines)
-    whole = " of the combined length" if len(lines) > 1 else ""
-    return f'<li><ul>{rows}</ul><p class="share">Target: {share}{whole}</p></li>'
-
-
 class QueuePublisher:
-    """Uploads the queue page and the heartbeat the website uses for its light."""
+    """Uploads the site files and the heartbeat that carries the light and the queue."""
 
     def __init__(self, settings: Settings, client=None, keep_fraction: float = 0.65) -> None:
         self.settings = settings
         self._client = client
         self.keep_fraction = keep_fraction
-        self._last_body: str | None = None
-        self._last_entries: list[dict[str, object]] | None = None
         self._last_live: bool | None = None
         self._last_error: str | None = None
-        self._site_digest: str | None = None
-        self._image_digests: dict[str, str] = {}
-
-    def publish(self) -> str | None:
-        entries = public_entries(self.settings, self.keep_fraction)
-        body = render_queue_html(entries)
-        if body == self._last_body:
-            return None
-        try:
-            self._put(
-                self.settings.queue_object_key,
-                body.encode("utf-8"),
-                "text/html; charset=utf-8",
-            )
-        except (BotoCoreError, ClientError, RuntimeError, OSError) as exc:
-            return self._note_error(exc, "Queue upload failed")
-        self._last_body = body
-        self._last_error = None
-        if entries != self._last_entries:
-            self._last_entries = entries
-            print(
-                f"Published s3 queue page {self.settings.queue_object_key} ({len(entries)} entries).",
-                flush=True,
-            )
-        return None
+        self._site_digests: dict[str, str] = {}
 
     def publish_site_page(self) -> str | None:
-        """Upload the homepage that renders a URL and its looked-up title.
+        """Upload the homepage, the forward from the old queue page, and pictures.
 
-        status.json already carries the title. An older homepage only prints
-        the URL, so the title stays invisible until this page is current.
+        status.json carries the queue itself. The homepage draws it, so a queue
+        change needs no new HTML.
         """
-        path = self.settings.root / "site" / "index.html"
-        if not path.is_file():
-            return None
-        body = path.read_bytes()
-        digest = hashlib.md5(body).hexdigest()
-        if digest != self._site_digest:
-            try:
-                self._put("index.html", body, "text/html; charset=utf-8")
-            except (BotoCoreError, ClientError, RuntimeError, OSError) as exc:
-                return self._note_error(exc, "Site page upload failed")
-            self._site_digest = digest
-            self._last_error = None
-            print("Published site page index.html.", flush=True)
-        for name in SITE_IMAGES:
-            error = self._publish_image(name)
+        for name, content_type in SITE_FILES:
+            error = self._publish_file(name, content_type)
             if error is not None:
                 return error
         return None
 
-    def _publish_image(self, name: str) -> str | None:
-        """Upload one picture next to the homepage.
-
-        The homepage is the only HTML object this process sends. A relative
-        image on that page stays blank in the bucket unless this file goes too.
-        """
+    def _publish_file(self, name: str, content_type: str) -> str | None:
         path = self.settings.root / "site" / name
         if not path.is_file():
             return None
         body = path.read_bytes()
         digest = hashlib.md5(body).hexdigest()
-        if digest == self._image_digests.get(name):
+        if digest == self._site_digests.get(name):
             return None
         try:
-            self._put(name, body, "image/jpeg")
+            self._put(name, body, content_type)
         except (BotoCoreError, ClientError, RuntimeError, OSError) as exc:
-            return self._note_error(exc, f"Site image {name} upload failed")
-        self._image_digests[name] = digest
-        print(f"Published site image {name}.", flush=True)
+            return self._note_error(exc, f"Site file {name} upload failed")
+        self._site_digests[name] = digest
+        self._last_error = None
+        print(f"Published site file {name}.", flush=True)
         return None
 
     def publish_presence(self, *, active: bool, run_id: str) -> str | None:
