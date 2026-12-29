@@ -253,8 +253,8 @@ class QueuePublisher:
                 raw = client.get_object(Bucket=bucket, Key=key)["Body"].read(
                     MAX_INTAKE_BYTES + 1
                 )
-                client.delete_object(Bucket=bucket, Key=key)
                 if len(raw) > MAX_INTAKE_BYTES:
+                    client.delete_object(Bucket=bucket, Key=key)
                     continue
                 text, web_meta, fraction = _parse_intake_payload(
                     raw, fallback=self.keep_fraction
@@ -269,6 +269,12 @@ class QueuePublisher:
                     )
                 received_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                 url = entry_key(text, max_videos=self.settings.max_videos)
+                # Queued first, deleted second: a busy queue file or a stop in
+                # between must not lose what a visitor sent.
+                added = url is not None and append_queue(
+                    self.settings.queue_text_file, url, fraction=fraction
+                )
+                client.delete_object(Bucket=bucket, Key=key)
                 if url is None:
                     append_history(
                         self.settings.history_file,
@@ -278,7 +284,7 @@ class QueuePublisher:
                         meta=web_meta,
                     )
                     continue
-                if not append_queue(self.settings.queue_text_file, url, fraction=fraction):
+                if not added:
                     append_history(
                         self.settings.history_file,
                         timestamp=received_at,

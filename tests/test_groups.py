@@ -82,3 +82,27 @@ def test_groups_can_be_turned_off(tmp_path):
     assert _send(publisher, {"urls": URLS[:1]}, "b.txt") == 1
     publisher.publish_presence(active=True, run_id="run")
     assert json.loads(publisher._client.objects["status.json"])["max_videos"] == 1
+
+
+def test_a_busy_queue_file_keeps_the_submission_for_the_next_poll(tmp_path, monkeypatch):
+    cfg, publisher = _publisher(tmp_path)
+
+    def busy(*_args, **_kwargs):
+        raise TimeoutError("busy")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("portal.publish.append_queue", busy)
+        assert _send(publisher, {"urls": URLS[:2]}) == 0
+    assert publisher.accept_uploads("run") == 1
+    assert publisher.accept_uploads("run") == 0
+    assert [entry[0] for entry in read_entries(cfg.queue_text_file)] == [" ".join(URLS[:2])]
+
+
+def test_a_failing_step_never_ends_the_bridge(capsys):
+    from portal.bridge import _Guard
+
+    guard = _Guard()
+    for _ in range(3):
+        assert guard("Step", lambda: 1 / 0) is None
+    assert capsys.readouterr().out.count("Step failed") == 1
+    assert guard("Step", lambda: 7) == 7

@@ -44,6 +44,7 @@ def _cfg(tmp_path, *, gap: float = 0):
         cfg,
         orchestrations_dir=tmp_path / "orchestrations",
         orchestrate_gap_seconds=gap,
+        resume_wait_seconds=0,
     )
 
 
@@ -365,3 +366,34 @@ def test_a_line_that_is_not_youtube_is_removed_without_the_product(tmp_path, mon
         assert failed["removed_from_queue"] is True
     finally:
         orch.stop()
+
+
+def test_a_failed_run_waits_before_it_is_resumed(tmp_path, monkeypatch):
+    cfg = replace(_cfg(tmp_path), resume_wait_seconds=300)
+    _install_stub(cfg)
+    monkeypatch.setenv("STUB_REPORT", str(_report(tmp_path)))
+    monkeypatch.setenv("STUB_EXIT", "1")
+    monkeypatch.setenv("STUB_RUN", RUN)
+    cfg.queue_text_file.write_text(WATCH + "\n", encoding="utf-8")
+    orch = QueueOrchestrator(cfg)
+    retries = cfg.orchestrations_dir / "retries.json"
+    try:
+        assert _wait_until(lambda: orch.poll() or retries.is_file())
+        state = json.loads(retries.read_text(encoding="utf-8"))[WATCH]
+        assert 290 < state["not_before"] - time.time() <= 300
+        for _ in range(3):
+            orch.poll()
+        assert len(_commands(tmp_path)) == 1
+        cfg.queue_text_file.write_text("", encoding="utf-8")  # taken out by hand
+        orch.poll()
+        assert json.loads(retries.read_text(encoding="utf-8")) == {}
+    finally:
+        orch.stop()
+
+
+def test_the_run_id_is_found_after_a_long_download_log(tmp_path):
+    cfg = _cfg(tmp_path)
+    run_dir = tmp_path / "attempt"
+    run_dir.mkdir()
+    (run_dir / "stdout.log").write_bytes(b"[download] 1%\r" * 200_000 + RUN.encode())
+    assert QueueOrchestrator(cfg)._run_id(WATCH, run_dir) == RUN

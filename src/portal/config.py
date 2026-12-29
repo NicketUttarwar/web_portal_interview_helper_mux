@@ -32,6 +32,7 @@ class Settings:
     orchestrations_dir: Path = Path("ASSETS/orchestrations")
     orchestrate_gap_seconds: float = 5
     resume_attempts: int = 3
+    resume_wait_seconds: float = 300
     retry_hold_seconds: float = 1800
     groups_enabled: bool = True
 
@@ -86,6 +87,7 @@ def load_settings(root: Path | None = None) -> Settings:
         ),
         orchestrate_gap_seconds=float(defaults.get("orchestrate_gap_seconds", 5)),
         resume_attempts=int(defaults.get("resume_attempts", 3)),
+        resume_wait_seconds=float(defaults.get("resume_wait_seconds", 300)),
         retry_hold_seconds=float(defaults.get("retry_hold_seconds", 1800)),
         groups_enabled=bool(defaults.get("groups_enabled", True)),
     )

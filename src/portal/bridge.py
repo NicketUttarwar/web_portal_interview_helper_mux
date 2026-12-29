@@ -46,21 +46,22 @@ def serve(settings: Settings | None = None) -> int:
     publisher.publish()
     last_publish = time.monotonic()
     last_status = time.monotonic()
+    guard = _Guard()
     with _Spinner() as spinner:
         try:
             while not stop:
-                changed = episodes.poll()
-                if run_one(settings) is not None:
+                changed = guard("Episode step", episodes.poll)
+                if guard("Job step", lambda: run_one(settings)) is not None:
                     changed = True
-                if publisher.accept_uploads(run_id):
+                if guard("Website intake", lambda: publisher.accept_uploads(run_id)):
                     changed = True
-                titles.spawn_missing()
+                guard("Title lookup", titles.spawn_missing)
                 now = time.monotonic()
                 if changed or now - last_publish >= settings.publish_interval_seconds:
-                    publisher.publish()
+                    guard("Queue page", publisher.publish)
                     last_publish = now
-                if titles.poll() or now - last_status >= settings.status_interval_seconds:
-                    publisher.publish_presence(active=True, run_id=run_id)
+                if guard("Title lookup", titles.poll) or now - last_status >= settings.status_interval_seconds:
+                    guard("Status", lambda: publisher.publish_presence(active=True, run_id=run_id))
                     last_status = now
                 if stop:
                     break
@@ -79,6 +80,25 @@ def serve(settings: Settings | None = None) -> int:
             lock.close()
     print("Bridge stopped. The website light is off and new text is not accepted.", flush=True)
     return 0
+
+
+class _Guard:
+    """Runs one step of the loop. A fault is printed and the loop goes on."""
+
+    def __init__(self) -> None:
+        self._said: dict[str, str] = {}
+
+    def __call__(self, label: str, step):
+        try:
+            result = step()
+        except Exception as exc:  # one bad step must never end the bridge
+            message = f"{type(exc).__name__}: {exc}"
+            if self._said.get(label) != message:
+                self._said[label] = message
+                print(f"{label} failed and will be tried again: {message}", flush=True)
+            return None
+        self._said.pop(label, None)
+        return result
 
 
 class _SpinnerStream:

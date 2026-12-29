@@ -33,6 +33,7 @@ The first keys, when that file is added:
 - `orchestrations_dir` — `ASSETS/orchestrations`, one folder per full-auto attempt plus `current.json` for the living child.
 - `orchestrate_gap_seconds` — `5`, the pause after one YouTube URL leaves the queue and before the next starts.
 - `resume_attempts` — `3`, how often a failed run is resumed before its entry leaves the queue.
+- `resume_wait_seconds` — `300`, the wait before the first resume. The second waits twice as long, the third three times.
 - `retry_hold_seconds` — `1800`, the wait before trying again when a download failed or the disk is full.
 - `groups_enabled` — `true`, whether one episode may use up to five videos.
 - `secrets_file` — `config/secrets/secrets.env`.

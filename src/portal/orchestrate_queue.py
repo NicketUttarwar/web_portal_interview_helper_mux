@@ -154,8 +154,9 @@ class QueueOrchestrator:
     def _start_head(self) -> bool:
         """Start the first entry that is not waiting for a later try."""
         now = time.time()
-        held = self._read_retries()
-        for url, _title, _lookup, fraction in read_entries(self.settings.queue_text_file):
+        entries = read_entries(self.settings.queue_text_file)
+        held = self._drop_old_retries({entry[0] for entry in entries})
+        for url, _title, _lookup, fraction in entries:
             state = held.get(url) or {}
             if float(state.get("not_before") or 0) > now:
                 continue
@@ -271,8 +272,8 @@ class QueueOrchestrator:
             # A run that exists is resumed that many times. Without one, only the download failed.
             if failures > self.settings.resume_attempts - (0 if run_id else 1):
                 return False
-            if not run_id:
-                hold = self.settings.retry_hold_seconds
+            # A resumed run waits too: a service that is down needs time to come back.
+            hold = failures * self.settings.resume_wait_seconds if run_id else self.settings.retry_hold_seconds
         self._remember(
             settle.url, run_id=run_id, failures=failures, kills=kills, not_before=time.time() + hold if hold else 0
         )
@@ -295,7 +296,7 @@ class QueueOrchestrator:
         for name in ("stdout.log", "stderr.log"):
             try:
                 with (run_dir / name).open("rb") as handle:
-                    found = _RUN_ID.search(handle.read(1_000_000))
+                    found = _RUN_ID.search(handle.read())
             except OSError:
                 continue
             if found:
@@ -323,6 +324,14 @@ class QueueOrchestrator:
         data = self._read_retries()
         data[url] = {**(data.get(url) or {}), **fields}
         self._write_retries(data)
+
+    def _drop_old_retries(self, queued: set[str]) -> dict[str, dict]:
+        """An entry that left the queue by hand must not continue its old run later."""
+        data = self._read_retries()
+        kept = {url: state for url, state in data.items() if url in queued}
+        if kept != data and self.settings.queue_text_file.is_file():
+            self._write_retries(kept)
+        return kept
 
     def _forget(self, url: str) -> None:
         data = self._read_retries()
