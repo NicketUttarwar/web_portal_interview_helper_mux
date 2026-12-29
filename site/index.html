@@ -149,6 +149,21 @@ html.motion .g3-hand{animation:q-spin 9s linear infinite}
 .row-note:empty{display:none}
 .add-video{justify-self:start;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 24px 0 14px;border:1px solid #6ef0ff;border-radius:999px;background:transparent;color:#6ef0ff;font:600 16px/1.2 "Avenir Next","Segoe UI",sans-serif;cursor:pointer}
 .add-video:disabled{border-color:#2a3344;color:#5a6478;cursor:default}
+.submit-url:not(.takes-many) .many-only{display:none}
+.add-line{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.many-note{position:relative;display:flex;align-items:center;gap:8px;margin:0;color:#d5deee;font-size:16px;line-height:1.4}
+.many-note b{color:#f5f8ff}
+.info-btn{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:-8px;padding:0;border:0;background:transparent;cursor:help}
+.info-btn span{display:grid;place-items:center;width:24px;height:24px;border:1.5px solid #6ef0ff;border-radius:50%;color:#6ef0ff;font:700 14px/1 Georgia,serif;font-style:italic}
+.info-btn:hover span,.info-btn:focus-visible span,.info-btn[aria-expanded="true"] span{background:#6ef0ff;color:#070910}
+.info-tip{position:absolute;right:0;bottom:calc(100% + 10px);z-index:5;width:min(380px,calc(100vw - 48px));padding:16px 18px;border:1px solid #6ef0ff;border-radius:14px;background:#171b26;color:#e6ecf6;font-size:15px;line-height:1.5;box-shadow:0 14px 40px rgba(0,0,0,.55);visibility:hidden;opacity:0;transition:opacity .15s}
+.info-tip::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px}
+.info-tip strong{display:block;margin-bottom:6px;color:#f5f8ff;font-size:16px}
+.info-tip ol{margin:0;padding-left:1.3em;list-style:decimal}
+.info-tip li+li{margin-top:4px}
+.many-note.is-open .info-tip{visibility:visible;opacity:1}
+@media (hover:hover){.info-btn:hover+.info-tip,.info-tip:hover{visibility:visible;opacity:1}}
+@media (max-width:700px){.many-note{width:100%;justify-content:space-between}.info-tip{left:0;right:auto;width:100%}}
 .add-video[hidden]{display:none}
 .add-video .plus{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#6ef0ff;color:#070910;font-size:22px;line-height:1}
 .add-video:disabled .plus{background:#1c2433;color:#5a6478}
@@ -315,7 +330,7 @@ html.motion .house-layer{opacity:0}
   <section id="submit" class="submit-url" data-tone="dark" data-queue="down" aria-labelledby="submit-title">
     <div class="wrap">
       <h2 class="h2" id="submit-title">Try it yourself</h2>
-      <p class="lede">Give us a YouTube video and we turn its audio into a mastered podcast episode. It works best on interviews and topic explainers.</p>
+      <p class="lede">Give us a YouTube video and we turn its audio into a mastered podcast episode.<span class="many-only"> Or give us several, and we summarize them into one.</span> It works best on interviews and topic explainers.</p>
       <p class="free-note"><b>It’s free.</b> Your episode shows up on our podcast within 24 hours.</p>
       <ol class="guide" role="list">
         <li class="guide-step">
@@ -328,7 +343,7 @@ html.motion .house-layer{opacity:0}
         </li>
         <li class="guide-step">
           <svg class="g3" viewBox="0 0 300 240" aria-hidden="true" focusable="false"><polygon points="74.0,226.0 263.0,169.3 188.6,126.1 -0.4,182.8" fill="#1c2433" fill-opacity=".55" stroke="#5a6478" stroke-opacity=".6"/><polyline points="101.0,217.9 26.6,174.7" stroke="#5a6478" stroke-opacity=".35"/><polyline points="128.0,209.8 53.6,166.6" stroke="#5a6478" stroke-opacity=".35"/><polyline points="155.0,201.7 80.6,158.5" stroke="#5a6478" stroke-opacity=".35"/><polyline points="182.0,193.6 107.6,150.4" stroke="#5a6478" stroke-opacity=".35"/><polyline points="209.0,185.5 134.6,142.3" stroke="#5a6478" stroke-opacity=".35"/><polyline points="236.0,177.4 161.6,134.2" stroke="#5a6478" stroke-opacity=".35"/><polyline points="55.4,215.2 244.4,158.5" stroke="#5a6478" stroke-opacity=".35"/><polyline points="36.8,204.4 225.8,147.7" stroke="#5a6478" stroke-opacity=".35"/><polyline points="18.2,193.6 207.2,136.9" stroke="#5a6478" stroke-opacity=".35"/><g class="g3-float"><rect transform="matrix(0.9 -0.27 0 1 59.6 96.8)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 60.8 97.5)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 62.1 98.2)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 63.3 99.0)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 64.6 99.7)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 65.8 100.4)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 67.0 101.1)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 68.3 101.8)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 69.5 102.6)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 70.8 103.3)" width="180" height="118" rx="10" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><g transform="matrix(0.9 -0.27 0 1 72 104)"><rect width="180" height="118" rx="10" fill="#10141f" stroke="#9b8cff" stroke-width="1.5"/><text x="12" y="20" font-size="10" fill="#f5f8ff" font-weight="700" letter-spacing=".6">TRY IT YOURSELF</text><rect x="12" y="32" width="156" height="4" rx="2.0" fill="#5a6478"/><rect x="12" y="32" width="101" height="4" rx="2.0" fill="#6ef0ff"/><circle cx="113" cy="34" r="6" fill="#6ef0ff"/><rect x="12" y="48" width="156" height="24" rx="7" fill="#070910" stroke="#c9d4ea"/><text x="20" y="63" font-size="9" fill="#6ef0ff">youtube.com/watch?v=…</text><rect x="12" y="82" width="82" height="24" rx="12" fill="#6ef0ff"/><text x="53" y="97.5" font-size="8.5" fill="#070910" text-anchor="middle" font-weight="700">ADD TO QUEUE</text></g></g><path class="g3-tap" d="M141 186l0 25 6.5-5.5 4.5 9.5 5-2.4-4.5-9.3 8.5-.8z" fill="#f5f8ff" stroke="#070910" stroke-width="1.5" stroke-linejoin="round"/></svg>
-          <div class="guide-copy"><h3><span>3</span> Paste it below</h3><p>Put the link in the box on this page and press Add to queue.</p></div>
+          <div class="guide-copy"><h3><span>3</span> Paste it below</h3><p>Put the link in the box on this page and press Add to queue.<span class="many-only"> Press + to add more videos to the same podcast.</span></p></div>
         </li>
         <li class="guide-step">
           <svg class="g3" viewBox="0 0 300 240" aria-hidden="true" focusable="false"><polygon points="74.0,226.0 263.0,169.3 188.6,126.1 -0.4,182.8" fill="#1c2433" fill-opacity=".55" stroke="#5a6478" stroke-opacity=".6"/><polyline points="101.0,217.9 26.6,174.7" stroke="#5a6478" stroke-opacity=".35"/><polyline points="128.0,209.8 53.6,166.6" stroke="#5a6478" stroke-opacity=".35"/><polyline points="155.0,201.7 80.6,158.5" stroke="#5a6478" stroke-opacity=".35"/><polyline points="182.0,193.6 107.6,150.4" stroke="#5a6478" stroke-opacity=".35"/><polyline points="209.0,185.5 134.6,142.3" stroke="#5a6478" stroke-opacity=".35"/><polyline points="236.0,177.4 161.6,134.2" stroke="#5a6478" stroke-opacity=".35"/><polyline points="55.4,215.2 244.4,158.5" stroke="#5a6478" stroke-opacity=".35"/><polyline points="36.8,204.4 225.8,147.7" stroke="#5a6478" stroke-opacity=".35"/><polyline points="18.2,193.6 207.2,136.9" stroke="#5a6478" stroke-opacity=".35"/><g class="g3-float"><circle transform="matrix(0.9 -0.27 0 1 125.1 99.4)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 126.4 100.1)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 127.6 100.8)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 128.8 101.5)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 130.1 102.2)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 131.3 103.0)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 132.6 103.7)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 133.8 104.4)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 135.0 105.1)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 136.3 105.8)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 137.5 106.6)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><circle transform="matrix(0.9 -0.27 0 1 138.8 107.3)" r="60" fill="#5b50a8" stroke="#5b50a8" stroke-width="1.5"/><g transform="matrix(0.9 -0.27 0 1 140 108)"><circle r="60" fill="#1c2433" stroke="#c9d4ea" stroke-width="1.5"/><circle r="47" fill="#070910"/><circle r="47" fill="none" stroke="#6ef0ff" stroke-width="5" stroke-dasharray="221 75" stroke-linecap="round" transform="rotate(-90)"/><line y1="-38" y2="-29" stroke="#c9d4ea" stroke-width="2" transform="rotate(0)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(30)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(60)"/><line y1="-38" y2="-29" stroke="#c9d4ea" stroke-width="2" transform="rotate(90)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(120)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(150)"/><line y1="-38" y2="-29" stroke="#c9d4ea" stroke-width="2" transform="rotate(180)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(210)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(240)"/><line y1="-38" y2="-29" stroke="#c9d4ea" stroke-width="2" transform="rotate(270)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(300)"/><line y1="-38" y2="-32" stroke="#c9d4ea" stroke-width="2" transform="rotate(330)"/><line class="g3-hour" y2="-18" stroke="#f5f8ff" stroke-width="4.5" stroke-linecap="round" transform="rotate(-60)"/><line class="g3-hand" y2="-28" stroke="#6ef0ff" stroke-width="3" stroke-linecap="round"/><circle r="4" fill="#f5f8ff"/></g></g><g class="g3-float g3-late"><rect transform="matrix(0.9 -0.27 0 1 142.6 179.7)" width="82" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 143.8 180.4)" width="82" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 145.0 181.1)" width="82" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 146.3 181.8)" width="82" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 147.5 182.6)" width="82" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><rect transform="matrix(0.9 -0.27 0 1 148.8 183.3)" width="82" height="34" rx="9" fill="#2b8f9d" stroke="#2b8f9d" stroke-width="1.5"/><g transform="matrix(0.9 -0.27 0 1 150 184)"><rect width="82" height="34" rx="9" fill="#6ef0ff" stroke="#f5f8ff" stroke-width="1.5"/><text x="41" y="23" font-size="15" fill="#070910" text-anchor="middle" font-weight="700">24 hours</text></g></g></svg>
@@ -348,7 +363,22 @@ html.motion .house-layer{opacity:0}
             <input id="youtube-url" type="url" inputmode="url" autocomplete="off" disabled placeholder="https://www.youtube.com/watch?v=">
           </li>
         </ol>
-        <button class="add-video" id="add-video" type="button" hidden><span class="plus" aria-hidden="true">+</span><span id="add-video-label">Add another video</span></button>
+        <div class="add-line">
+        <button class="add-video" id="add-video" type="button" aria-describedby="many-text" hidden><span class="plus" aria-hidden="true">+</span><span id="add-video-label">Add another video</span></button>
+        <div class="many-note many-only" id="many-note">
+          <span id="many-text"><b>Include multiple videos</b> and we’ll summarize them into one podcast.</span>
+          <button class="info-btn" id="info-btn" type="button" aria-label="How multiple videos work" aria-expanded="false" aria-describedby="info-tip"><span aria-hidden="true">i</span></button>
+          <div class="info-tip" id="info-tip" role="tooltip">
+            <strong>Several videos, one podcast</strong>
+            <ol>
+              <li>Paste the first YouTube link in the box.</li>
+              <li>Press + for each extra video, up to <span id="info-max">5</span> in all.</li>
+              <li>Use the arrows to choose the order.</li>
+              <li>Press Add to queue once. All of them become a single episode, and every video is credited.</li>
+            </ol>
+          </div>
+        </div>
+        </div>
         <button id="url-submit" type="submit" disabled>Add to queue</button>
       </form>
       <p class="submit-note" id="submit-note" aria-live="polite"></p>
@@ -662,6 +692,9 @@ html.motion .house-layer{opacity:0}
   var rowList = document.getElementById("url-rows");
   var addVideo = document.getElementById("add-video");
   var addLabel = document.getElementById("add-video-label");
+  var infoMax = document.getElementById("info-max");
+  var infoNote = document.getElementById("many-note");
+  var infoButton = document.getElementById("info-btn");
   var groupHint = document.getElementById("group-hint");
   var maxVideos = 1;
   var slider = document.getElementById("keep-fraction");
@@ -827,9 +860,18 @@ html.motion .house-layer{opacity:0}
     addVideo.disabled = off || rows.length >= maxVideos;
     addLabel.textContent = rows.length >= maxVideos ? "Up to " + maxVideos + " videos" : "Add another video";
     groupHint.hidden = !many;
+    section.classList.toggle("takes-many", maxVideos > 1);
+    infoMax.textContent = maxVideos;
   }
   dressRow(rowList.children[0]);
   addVideo.addEventListener("click", addRow);
+  function showInfo(on) {
+    infoNote.classList.toggle("is-open", on);
+    infoButton.setAttribute("aria-expanded", String(on));
+  }
+  infoButton.addEventListener("click", function () { showInfo(!infoNote.classList.contains("is-open")); });
+  infoButton.addEventListener("blur", function () { showInfo(false); });
+  document.addEventListener("keydown", function (event) { if (event.key === "Escape") showInfo(false); });
   function isLive(data) {
     if (!data || data.active !== true || data.queue_live !== true || data.accepts_input !== true) return false;
     if (!data.upload || !data.upload.url || !data.upload.fields) return false;
