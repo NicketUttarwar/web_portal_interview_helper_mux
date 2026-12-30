@@ -179,6 +179,25 @@ def test_a_failed_run_is_resumed_and_the_last_try_may_be_plain(tmp_path, monkeyp
     assert not json.loads((cfg.orchestrations_dir / "retries.json").read_text(encoding="utf-8"))
 
 
+def test_a_plain_fallback_ends_the_entry_but_is_not_a_success(tmp_path, monkeypatch, capsys):
+    cfg = _cfg(tmp_path)
+    _install_stub(cfg)
+    monkeypatch.setenv("STUB_REPORT", str(_report(tmp_path)))
+    monkeypatch.setenv("STUB_EXIT", "76")
+    monkeypatch.setenv("STUB_RUN", RUN)
+    cfg.queue_text_file.write_text(WATCH + "\n", encoding="utf-8")
+    orch = QueueOrchestrator(cfg)
+    try:
+        _finish(orch, cfg, WATCH)
+    finally:
+        orch.stop()
+    assert cfg.queue_text_file.read_text(encoding="utf-8") == ""
+    assert len(_commands(tmp_path)) == 1
+    result = _result(cfg)
+    assert (result["outcome"], result["returncode"], result["removed_from_queue"]) == ("fallback", 76, True)
+    assert "Full-auto failed" in capsys.readouterr().out
+
+
 def test_a_killed_run_continues_without_using_a_try(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path)
     _install_stub(cfg)

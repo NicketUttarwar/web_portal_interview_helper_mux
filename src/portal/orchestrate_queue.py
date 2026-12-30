@@ -3,7 +3,8 @@
 The child is interview_helper_mux's blocking orchestrate command. This module
 polls that child and never waits inside the bridge loop. Exit 0 removes the
 entry. After a failure the same run is resumed with --run-id, up to
-``resume_attempts`` times, and the last try may end in a plain episode. A kill
+``resume_attempts`` times. A plain fallback episode ends the entry and is
+recorded as ``fallback``, never as a success. A kill
 or a portal restart resumes too, without using up a try. An entry whose videos
 can not be used yet, or that needs more disk space, waits in the queue while
 others go on.
@@ -31,6 +32,8 @@ _EXIT_GRACE_SECONDS = 2.0
 _EXIT_NO_ROOM = 74
 _EXIT_TRY_LATER = 75
 _EXIT_REJECTED = 2
+# The full episode failed and only the plain fallback was made. It ends the entry, but not as a success.
+_EXIT_PLAIN = 76
 # A kill does not use up a try, but a run that is killed over and over must end.
 _MAX_KILLS = 10
 _RUN_ID = re.compile(rb"exec_\d+_[0-9a-f]+_\d{8}T\d{6}Z")
@@ -237,7 +240,7 @@ class QueueOrchestrator:
             url=settle.url,
             code=settle.code,
             reason=settle.reason,
-            outcome="success" if settle.code == 0 else "failed",
+            outcome={0: "success", _EXIT_PLAIN: "fallback"}.get(settle.code, "failed"),
             removed=outcome == "removed",
         )
         self._forget(settle.url)
@@ -253,7 +256,7 @@ class QueueOrchestrator:
     def _keep_for_later(self, settle: _Settle) -> bool:
         """Leave a failed entry queued when another try is due. False ends it."""
         code = settle.code
-        if code == _EXIT_REJECTED:
+        if code in {_EXIT_REJECTED, _EXIT_PLAIN}:
             return False
         state = self._read_retries().get(settle.url) or {}
         run_id = self._run_id(settle.url, settle.run_dir)
@@ -557,6 +560,8 @@ def _reason(code: int | None) -> str:
         return "incomplete run or download failure"
     if code == _EXIT_REJECTED:
         return "command rejected"
+    if code == _EXIT_PLAIN:
+        return "full episode failed, only a plain fallback was made"
     if code == _EXIT_NO_ROOM:
         return "not enough disk space"
     if code == _EXIT_TRY_LATER:

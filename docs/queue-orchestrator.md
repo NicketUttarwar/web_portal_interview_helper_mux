@@ -24,10 +24,11 @@ The child inherits the bridge environment so the product can find its tools. `PY
 |---|---|
 | **0** | Success. Removed. |
 | **2** | The command was rejected. Removed. |
+| **76** | The full episode failed and only a plain fallback was made. Removed, recorded as `fallback`, not as a success. |
 | **74** | Not enough disk space. Stays, and is tried again after `retry_hold_seconds`. No try is used up. |
 | Killed by a signal, or the portal stopped | Stays, and the same run continues. No try is used up, up to 10 kills. |
 | **75** or any other code before a run exists | Stays, and is tried again after `retry_hold_seconds`. Three tries in all. |
-| Any other code after a run exists | The run is resumed up to `resume_attempts` (3) times, after 5, 10 and 15 minutes. The last try adds `--finish-plain`, which may end in a plain episode. Then it is removed as failed. |
+| Any other code after a run exists | The run is resumed up to `resume_attempts` (3) times, after 5, 10 and 15 minutes. The last try adds `--finish-plain`, which may end in a plain episode (76). Otherwise it is removed as failed. |
 
 While an entry waits, the next one runs. `ASSETS/orchestrations/retries.json` holds the run id, the counts and the time of the next try for each entry.
 
@@ -51,7 +52,7 @@ Each attempt gets a folder under `ASSETS/orchestrations/{utc-stamp}-{video_id}-{
 
 - `request.json` — URL, product argv, working directory, start time
 - `stdout.log` and `stderr.log` — the child output
-- `result.json` — outcome (`success`, `failed`, `retry` or `interrupted`), return code, signal, reason, end time, and whether the URL was removed
+- `result.json` — outcome (`success`, `fallback`, `failed`, `retry` or `interrupted`), return code, signal, reason, end time, and whether the URL was removed
 - `exit_code.txt` — the product process exit code, written so a later portal process can read it
 
 `ASSETS/orchestrations/current.json` holds the living child pid and the URL. If the portal is killed hard and that pid is still alive, the next start adopts it and does not launch a second episode. When that adopted child exits, the table above applies.
