@@ -9,6 +9,10 @@ The public site is a static HTTPS website on AWS. The queue is stored and run by
 
 The local product the runner calls lives in the directory `interview_helper_mux`. These pages name that directory. They describe the portal.
 
+## Private speakers page
+
+`./scripts/run.sh speakers` opens a page at `http://127.0.0.1:8791` for hearing each person on a recording and correcting who they are: rename, merge, split, undo, and saving or forgetting a voice. Only this computer can open it, and it is never uploaded to the site. It can run next to the queue. The data belongs to the product, see `docs/pipeline/transcription/speaker-registry.md` there. Changes are used the next time that recording is made into an episode.
+
 ## AWS services
 
 - **Route 53** registers the domain and holds the hosted zone and records that point the domain at CloudFront.

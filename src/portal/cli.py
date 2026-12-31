@@ -7,6 +7,7 @@ import sys
 
 from portal.bridge import format_status, serve
 from portal.config import load_settings
+from portal.speakers import PORT, serve_speakers
 from portal.store import enqueue
 
 
@@ -18,6 +19,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("run", help="Stay in this terminal and keep the queues in step.")
     sub.add_parser("status", help="Print the local queue, including work not yet claimed.")
+    page = sub.add_parser("speakers", help="Open the private page for correcting who speaks. This computer only.")
+    page.add_argument("--port", type=int, default=PORT)
     add = sub.add_parser("enqueue", help="Add one job to the local queue.")
     add.add_argument("kind", help="Allowlisted kind. echo is the handler that runs.")
     add.add_argument(
@@ -33,6 +36,8 @@ def main(argv: list[str] | None = None) -> int:
     if command == "status":
         print(format_status(settings))
         return 0
+    if command == "speakers":
+        return serve_speakers(settings, args.port)
     if command == "enqueue":
         payload = " ".join(args.payload).strip()
         try:

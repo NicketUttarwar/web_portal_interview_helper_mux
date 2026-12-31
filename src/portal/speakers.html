@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Speakers</title>
+<style>
+:root{--ink:#070910;--night:#10141f;--smoke:#1c2433;--ash:#7d889e;--haze:#a3b0c7;--mist:#e6ecf6;--pearl:#f5f8ff;--ember:#6ef0ff;--warn:#ffb86b;--pad:clamp(16px,4.2vw,64px);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 "Instrument Sans",system-ui,sans-serif;background:var(--ink);color:var(--mist)}
+header{padding:28px var(--pad) 18px;border-bottom:1px solid var(--smoke)}
+h1{margin:0 0 4px;font-size:26px;color:var(--pearl)}
+p{margin:0}
+.dim{color:var(--haze);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+main{padding:8px var(--pad) 80px;max-width:1100px}
+select,input[type=text]{background:var(--night);color:var(--pearl);border:1px solid var(--ash);border-radius:8px;padding:8px 10px;font:inherit;max-width:100%}
+button{background:transparent;color:var(--mist);border:1px solid var(--ash);border-radius:8px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ember);color:var(--ember)}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--ember);color:var(--ink);border-color:var(--ember);font-weight:600}
+button.main:hover:not(:disabled){color:var(--ink)}
+:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+.person{padding:18px 0;border-bottom:1px solid var(--smoke)}
+.top{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+h2{margin:0;font-size:19px;color:var(--pearl);overflow-wrap:anywhere}
+.unsure h2{color:var(--warn)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.box{margin-top:12px;padding:14px;background:var(--night);border-radius:10px}
+.turns{max-height:340px;overflow:auto;margin:10px 0;border-top:1px solid var(--smoke)}
+.turn{display:grid;grid-template-columns:auto auto 1fr;gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--smoke);font-size:14px}
+.turn input{margin-top:8px;width:17px;height:17px}
+#message{min-height:24px;margin-top:10px}
+#message.bad{color:var(--warn)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Speakers</h1>
+  <p class="dim">Listen to each person, then fix a name, merge two entries for the same person, or split one entry that holds two people. Changes are used the next time this recording is made into an episode. Episodes already published do not change.</p>
+  <div class="bar">
+    <label for="recording">Recording</label>
+    <select id="recording"></select>
+    <button id="undo" disabled>Undo last change</button>
+  </div>
+  <p id="message" class="dim" role="status" aria-live="polite">Loading…</p>
+</header>
+<main id="people"></main>
+<script>
+"use strict";
+const TOKEN = "__TOKEN__";
+const $ = id => document.getElementById(id);
+const player = new Audio();
+let playing = null, doc = null, open = null, busy = false;
+
+function el(tag, props, ...kids) {
+  const node = Object.assign(document.createElement(tag), props || {});
+  for (const kid of kids) if (kid !== null && kid !== undefined) node.append(kid);
+  return node;
+}
+function clock(ms) {
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0");
+}
+function length(seconds) {
+  return seconds < 60 ? Math.round(seconds) + " seconds" : (seconds / 60).toFixed(1) + " minutes";
+}
+function say(text, bad) { $("message").textContent = text; $("message").className = bad ? "bad" : "dim"; }
+
+async function ask(path, body) {
+  const how = body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Speakers-Token": TOKEN }, body: JSON.stringify(body) } : {};
+  const res = await fetch(path, how);
+  const got = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(got.error || "The page did not get an answer.");
+  return got;
+}
+async function change(path, body, working, done) {
+  if (busy) return;
+  busy = true; say(working); lock(true);
+  try {
+    doc = (await ask(path, { recording: doc.recording, ...body })).registry;
+    open = null; draw(); say(done);
+  } catch (err) { say(err.message, true); }
+  finally { busy = false; lock(false); }
+}
+function lock(on) {
+  document.querySelectorAll("[data-change]").forEach(b => { b.disabled = on || b.dataset.hold === "1"; });
+  $("undo").disabled = on || !doc || !doc.corrections_applied;
+}
+
+function playButton(start, end, label) {
+  const button = el("button", { type: "button", textContent: "▶ " + label });
+  button.setAttribute("aria-label", "Play from " + label);
+  button.onclick = () => {
+    const same = playing === button;
+    stop();
+    if (same) return;
+    playing = button; button.textContent = "■ " + label;
+    player.src = `/clip?recording=${doc.recording}&start=${start}&end=${end}`;
+    player.play().catch(err => { if (err.name !== "AbortError") { stop(); say("This clip could not be played. The audio may no longer be on this computer.", true); } });
+  };
+  button.dataset.label = label;
+  return button;
+}
+function stop() {
+  player.pause();
+  if (playing) playing.textContent = "▶ " + playing.dataset.label;
+  playing = null;
+}
+player.onended = stop;
+
+function action(label, onclick, main) {
+  const b = el("button", { type: "button", textContent: label, onclick, className: main ? "main" : "" });
+  b.dataset.change = "1"; b.disabled = busy;
+  return b;
+}
+function toggle(person, what) {
+  open = open && open.id === person.speaker_id && open.what === what ? null : { id: person.speaker_id, what };
+  draw();
+  const first = document.querySelector(".box input[type=text], .box select");
+  if (first) first.focus();
+}
+
+function why(p) {
+  if (p.kind === "noise") return "Sounds and scraps of speech, kept apart from the people.";
+  const best = (p.possible_names || [])[0], quote = best && best.evidence[0];
+  if (p.name_source === "corrected by hand") return "Name given by you.";
+  if (p.name_source === "saved voice") return "Recognized from a voice you saved.";
+  if (p.name && quote) return `${quote.kind === "self" ? "Said it" : quote.kind === "next" ? "Called on" : "Thanked"} at ${clock(quote.at_ms)}: “${quote.quote}”`;
+  if (quote) return `Not sure. Possibly ${p.possible_names.slice(0, 3).map(n => n.name).join(" or ")}.`;
+  return "No name was said for this voice.";
+}
+function renameBox(p) {
+  const input = el("input", { type: "text", value: p.name || "", maxLength: 80, ariaLabel: "Name" });
+  const save = () => change("/api/change", { op: "rename", speaker_id: p.speaker_id, name: input.value }, "Saving the name…", input.value.trim() ? `Saved as ${input.value.trim()}.` : "Name removed.");
+  input.onkeydown = e => { if (e.key === "Enter") save(); };
+  const row = el("div", { className: "row" }, input, action("Save name", save, true));
+  for (const n of p.possible_names || []) if (n.name !== p.name) row.append(action("Use “" + n.name + "”", () => { input.value = n.name; input.focus(); }));
+  return el("div", { className: "box" }, el("p", { className: "dim", textContent: "The name to use everywhere for this person. Leave it empty if nobody knows it." }), row);
+}
+function mergeBox(p) {
+  const pick = el("select", { ariaLabel: "Same person as" }, ...doc.people.filter(q => q !== p).map(q => el("option", { value: q.speaker_id, textContent: `${q.display_name} (${length(q.seconds)})` })));
+  return el("div", { className: "box" }, el("p", { className: "dim", textContent: `“${p.display_name}” is the same person as:` }),
+    el("div", { className: "row" }, pick, action("Merge", () => change("/api/change", { op: "merge", speaker_id: p.speaker_id, into: pick.value }, "Merging…", "Merged. All their words now belong to one person."), true)));
+}
+function splitBox(p) {
+  const turns = doc.turns.filter(t => t.speaker_id === p.speaker_id), chosen = new Set();
+  const name = el("input", { type: "text", placeholder: "Their name, if you know it", maxLength: 80, ariaLabel: "Name of the other person" });
+  const go = action("Move the ticked turns to a new person", () => change("/api/change", { op: "split", speaker_id: p.speaker_id, turns: [...chosen], name: name.value }, "Splitting…", "Split into two people."), true);
+  const check = () => { go.dataset.hold = !chosen.size || chosen.size === turns.length ? "1" : ""; go.disabled = busy || go.dataset.hold === "1"; };
+  check();
+  const list = el("div", { className: "turns" }, ...turns.map(t => {
+    const tick = el("input", { type: "checkbox", ariaLabel: "Spoken by someone else, " + clock(t.start_ms) });
+    tick.onchange = () => { tick.checked ? chosen.add(t.t) : chosen.delete(t.t); check(); };
+    return el("div", { className: "turn" }, tick, playButton(t.start_ms, t.end_ms, clock(t.start_ms)), el("span", { textContent: (t.text || "").slice(0, 260) }));
+  }));
+  return el("div", { className: "box" }, el("p", { className: "dim", textContent: turns.length < 2 ? "This person speaks only once, so there is nothing to split." : "Tick the turns that someone else speaks." }), list, turns.length < 2 ? null : el("div", { className: "row" }, name, go));
+}
+
+function draw() {
+  stop();
+  $("people").replaceChildren(...doc.people.map(p => {
+    const real = p.kind !== "noise";
+    const saved = doc.saved_voices.find(v => p.name && v.name.toLowerCase() === p.name.toLowerCase());
+    const box = open && open.id === p.speaker_id ? { rename: renameBox, merge: mergeBox, split: splitBox }[open.what](p) : null;
+    const actions = el("div", { className: "row" }, action("Rename", () => toggle(p, "rename")), action("Merge", () => toggle(p, "merge")), action("Split", () => toggle(p, "split")));
+    if (saved) actions.append(action("Forget saved voice", () => change("/api/forget", { voice_id: saved.id }, "Deleting the saved voice…", `The saved voice of ${saved.name} was deleted.`)));
+    else if (real && p.name) actions.append(action("Remember this voice", () => {
+      if (confirm(`Save the voice of ${p.name} on this computer, so later recordings recognize them?`)) change("/api/remember", { speaker_id: p.speaker_id }, "Saving the voice…", `${p.name} will be recognized in later recordings.`);
+    }));
+    return el("section", { className: "person" + (real && !p.name ? " unsure" : "") },
+      el("div", { className: "top" }, el("h2", { textContent: p.display_name }),
+        el("span", { className: "dim", textContent: [p.name && p.description, length(p.seconds), p.turn_count === 1 ? "1 turn" : p.turn_count + " turns", "from " + clock(p.first_ms)].filter(Boolean).join(" · ") })),
+      el("p", { className: "dim", textContent: why(p) }),
+      el("div", { className: "row" }, ...p.samples.map(s => playButton(s[0], s[1], clock(s[0])))),
+      actions, box);
+  }));
+  lock(busy);
+}
+async function load(id) {
+  say("Loading…"); open = null;
+  try {
+    doc = (await ask("/api/registry?recording=" + id)).registry; draw();
+    const people = doc.people.filter(p => p.kind !== "noise");
+    say(`${people.length} people, ${people.filter(p => p.name).length} with a name.`);
+  } catch (err) { say(err.message, true); }
+}
+$("recording").onchange = e => load(e.target.value);
+$("undo").onclick = () => change("/api/change", { op: "undo" }, "Undoing…", "The last change was undone.");
+(async () => {
+  try {
+    const { recordings } = await ask("/api/recordings");
+    if (!recordings.length) return say("No recording has been through the speaker step yet.");
+    $("recording").append(...recordings.map(r => el("option", { value: r.recording, textContent: `${r.titles.join(" + ") || "Recording " + r.recording.slice(0, 6)} (${r.people} people)` })));
+    await load(recordings[0].recording);
+  } catch (err) { say(err.message, true); }
+})();
+</script>
+</body>
+</html>

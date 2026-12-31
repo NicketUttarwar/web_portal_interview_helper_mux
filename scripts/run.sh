@@ -11,6 +11,9 @@
 #                                            child exits, the URL leaves the queue.
 #   ./scripts/run.sh enqueue echo hello      Add one job. The bridge claims it.
 #   ./scripts/run.sh status                  Print the local queue.
+#   ./scripts/run.sh speakers                Open the private page for hearing and
+#                                            correcting who speaks on a recording.
+#                                            Only this computer can open it.
 #
 # Stopping the process is safe. Start it again later. While it is stopped, the
 # website keeps the last queue that uploaded.
